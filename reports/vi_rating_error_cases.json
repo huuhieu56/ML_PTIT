@@ -1,0 +1,74 @@
+{
+  "total": 2831,
+  "errors": 1270,
+  "error_rate": 0.4486,
+  "top_pairs": {
+    "5 star -> 4 star": 207,
+    "4 star -> 5 star": 134,
+    "3 star -> 2 star": 106,
+    "4 star -> 3 star": 106,
+    "2 star -> 1 star": 91
+  },
+  "cases": [
+    {
+      "type": "5 star -> 4 star",
+      "text": "Máy Ok. Nghe gọi, nghe nhạc ghi âm.  Tuy có phần xem Video, nhưng không dùng được"
+    },
+    {
+      "type": "5 star -> 4 star",
+      "text": "Máy sau khi cập nhật thì lỗi định vị và  hào pin nhưng sau 2 tuần thì tự động trở lại bình thường. Ai bị những lỗi này sau khi cập nhật thì đừng lo nhé, bây giờ máy mình ổn định lại, sài rất ok"
+    },
+    {
+      "type": "5 star -> 4 star",
+      "text": "Ok mà điều dòng mới ios còn mới nên còn nhiều lỗi Hy vọng bản 18.1 sửa tất cả các lỗi sài ổn định hơn"
+    },
+    {
+      "type": "4 star -> 5 star",
+      "text": "Máy khá là ok.cầm nắm chắc tay.phím dễ thao tác.nhân viên giao hàng nhiệt tình:3 có cái chuông trong đt hơi củ chuối xíu:D nhất định sẽ quay lại tgdd:3"
+    },
+    {
+      "type": "4 star -> 5 star",
+      "text": "Máy đẹp,thích cái màn hình full view,với lại camera pop up,mặt lưng phải nói là xuất sắc,nhạc vòm ấm tai,vãi mỗi cái ốp lưng tặng kèm, xe tăng cán chắc đứt xích, gắn zô tội cái dt lun"
+    },
+    {
+      "type": "4 star -> 5 star",
+      "text": "Thiết kế đẹp, sang trọng. cấu hình tương đối mạnh, xài mượt mà, pin điện thoại lâu, chụp hình chân dung đẹp và sáng"
+    },
+    {
+      "type": "3 star -> 2 star",
+      "text": "Điện thoại e mỗi khi điện bên kia nghe là bị mất tiếg có tiếng không trong khi đó mạng rất bth mà máy cũ xài mấy năm điện thì ko bị tình trạng như vậy"
+    },
+    {
+      "type": "3 star -> 2 star",
+      "text": "Tai nghe âm thanh hay. Nhưng Mic bị rè cần được hỗ trợ"
+    },
+    {
+      "type": "3 star -> 2 star",
+      "text": "Chán với thiết kế 2 sim mà không nhét được cùng lúc nhược điểm quá lớn .máy ảnh có vẻ kém hơn dòng Samsung"
+    },
+    {
+      "type": "4 star -> 3 star",
+      "text": "Máy sài cảm nhận như pin hơi tuột nhanh nếu gửi hãng thẩm định mấy bao nhiu ngày mới có kết quả hai bị lỗi nhỏ . k nhận vân tay"
+    },
+    {
+      "type": "4 star -> 3 star",
+      "text": "Khi chơi game thì nút ngồi trong game bị khựng bấm lúc được lúc không, mà khi test cảm ứng màn hình lại cho ra kết quả bình thường là tại sao"
+    },
+    {
+      "type": "4 star -> 3 star",
+      "text": "Máy mình còn thời gian bảo hành nhưng dây sạc theo máy bị lỗi thì có đc thay dây ko"
+    },
+    {
+      "type": "2 star -> 1 star",
+      "text": "Tôi mới nhận hàng hôm qua, sạc cả ngày, và kq nghe chưa đến 1h đồng hồ đã hết pin, đề nghị bên tgdđ kiểm tra lại sp đã xuất kho cho tôi"
+    },
+    {
+      "type": "2 star -> 1 star",
+      "text": "Máy nhiều lỗi màn hình sử dụng một thời gian sẽ xuất hiện kẻ ngang màn hình \nNút nguồn nút tăng giảm âm lượng bị trễ ấn mấy lần mới được"
+    },
+    {
+      "type": "2 star -> 1 star",
+      "text": "Mua được 10 tháng thì tự nhiên sạc không vô.gởi đi bảo hành thì hãng báo là bị gãy chân sạc,không phải lỗi của nhà sản xuất.Nếu muốn thay thì phải thay toàn bộ linh kiện máy với giá 19tr800k...tôi đã từng sử dụng qua nhiều máy iphone sạc ko biết bao nhiu lần rồi mới mua máy này,giờ nói do người dùng nên mới gãy,ko chấp nhận bảo hành..đành ngậm ngùi nhận lại máy vì chi phí sửa quá cao"
+    }
+  ]
+}

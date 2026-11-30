@@ -9,7 +9,8 @@ from sklearn.pipeline import Pipeline
 
 def get_pipelines():
     """Return dictionary of classical ML pipelines."""
-    vec = TfidfVectorizer(max_features=10000, ngram_range=(1, 2), min_df=2, sublinear_tf=True)
+    def vectorizer():
+        return TfidfVectorizer(max_features=10000, ngram_range=(1, 2), min_df=2, sublinear_tf=True)
     lr = LogisticRegression(max_iter=1000, class_weight="balanced", random_state=42)
     svm = CalibratedClassifierCV(LinearSVC(class_weight="balanced", random_state=42, dual=False))
     nb = MultinomialNB(alpha=0.5)
@@ -23,4 +24,4 @@ def get_pipelines():
         "lightgbm": lgb,
         "ensemble_voting": ens
     }
-    return {name: Pipeline([("tfidf", vec), ("clf", clf)]) for name, clf in models.items()}
+    return {name: Pipeline([("tfidf", vectorizer()), ("clf", clf)]) for name, clf in models.items()}

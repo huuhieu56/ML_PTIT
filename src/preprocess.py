@@ -17,7 +17,7 @@ EMOJIS = {
     "🤬": " emoji_neg ", "💔": " emoji_neg ", "😭": " emoji_neg ", "💩": " emoji_neg "
 }
 
-def clean_text(text: str, is_vietnamese: bool = True) -> str:
+def clean_text(text: str, is_vietnamese: bool = True, *, segment_words: bool = True) -> str:
     text = unicodedata.normalize("NFC", str(text))
     for emoji, token in EMOJIS.items():
         text = text.replace(emoji, token)
@@ -25,7 +25,8 @@ def clean_text(text: str, is_vietnamese: bool = True) -> str:
     text = re.sub(r"([!?.,~])\1+", r"\1", text)
     if is_vietnamese:
         text = " ".join(TEENCODE.get(w, w) for w in text.split())
-        text = word_tokenize(text, format="text")
+        if segment_words:
+            text = word_tokenize(text, format="text")
     return re.sub(r"\s+", " ", text).strip()
 
 def rating_to_sentiment(rating: int) -> int:

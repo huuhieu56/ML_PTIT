@@ -1,0 +1,2 @@
+Model,accuracy,macro_f1,weighted_f1,train_time_sec
+logistic_regression,0.7322500883080184,0.655645702964043,0.7491365772788453,1.7303309319995606
