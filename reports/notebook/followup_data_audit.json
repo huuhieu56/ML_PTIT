@@ -1,0 +1,43 @@
+{
+  "exact_normalized_cross_split_groups": 31,
+  "near_duplicate_cross_split_groups": 41,
+  "train_rows_purged": 59,
+  "validation_rows_grouped_with_test": 9,
+  "test_rows_grouped_with_train_or_validation": 27,
+  "visfd_overlap_rows_original_source": 10001,
+  "visfd_conflicting_star_rows_original_source": 2,
+  "visfd_missing_by_exact_key": 1110,
+  "visfd_added_train_only": 1107,
+  "train_aspect_counts_by_star": {
+    "1": {
+      "mixed": 148,
+      "negative_only": 981,
+      "neither": 21,
+      "positive_only": 10
+    },
+    "2": {
+      "mixed": 134,
+      "negative_only": 365,
+      "neither": 9,
+      "positive_only": 15
+    },
+    "3": {
+      "mixed": 328,
+      "negative_only": 480,
+      "neither": 37,
+      "positive_only": 44
+    },
+    "4": {
+      "mixed": 537,
+      "negative_only": 215,
+      "neither": 52,
+      "positive_only": 359
+    },
+    "5": {
+      "mixed": 603,
+      "negative_only": 91,
+      "neither": 80,
+      "positive_only": 2491
+    }
+  }
+}

@@ -1,71 +1,68 @@
-"""Select models on validation, refit the winner on train+validation, then test."""
+"""Benchmark on Validation, refit each winner on Train + Validation and test it."""
 import json
 import time
 from pathlib import Path
 
 import joblib
 import pandas as pd
-from sklearn.base import clone
-from sklearn.metrics import accuracy_score, f1_score, mean_absolute_error, confusion_matrix
+from sklearn.metrics import confusion_matrix
 from threadpoolctl import threadpool_limits
 
-from src.data_loader import prepare_vietnamese_dataset, PREPARED_DIR
-from src.ml_models import get_pipelines
+from src.data_loader import PREPARED_DIR, prepare_vietnamese_dataset
+from src.demo_models import configuration_id
+from src.ml_models import (
+    TARGET_MACRO_F1, evaluate, make_pipeline, select_winners, validation_benchmark,
+)
 
 ROOT = Path(__file__).resolve().parent
 MODELS_DIR = ROOT / "models"
 REPORTS_DIR = ROOT / "reports"
 
 
-def metrics(y_true, prediction, task):
-    labels = [0, 1, 2] if task == "sentiment" else [1, 2, 3, 4, 5]
-    result = {
-        "accuracy": float(accuracy_score(y_true, prediction)),
-        "macro_f1": float(f1_score(y_true, prediction, average="macro", zero_division=0)),
-        "weighted_f1": float(f1_score(y_true, prediction, average="weighted", zero_division=0)),
-        "confusion_matrix": confusion_matrix(y_true, prediction, labels=labels).tolist(),
-    }
-    if task == "rating":
-        result["mae"] = float(mean_absolute_error(y_true, prediction))
-    return result
-
-
-def train_and_eval(lang, task, splits):
-    train, validation, test = splits
-    pipelines = get_pipelines()
-    scores = {}
-    for name, pipeline in pipelines.items():
-        started = time.perf_counter()
-        pipeline.fit(train.clean_text, train[task])
-        score = metrics(validation[task], pipeline.predict(validation.clean_text), task)
-        score["train_time_sec"] = time.perf_counter() - started
-        scores[name] = score
-        joblib.dump(pipeline, MODELS_DIR / f"ml_{lang}_{task}_{name}.joblib")
-        print(f"{task} | {name} | validation Macro-F1={score['macro_f1']:.4f}", flush=True)
-
-    # Choose using full-precision validation scores, never test scores.
-    selected = max(scores, key=lambda name: scores[name]["macro_f1"])
+def refit_and_save_results(scores, train, validation, test):
+    MODELS_DIR.mkdir(exist_ok=True)
+    REPORTS_DIR.mkdir(exist_ok=True)
     combined = pd.concat([train, validation], ignore_index=True)
-    final = clone(pipelines[selected])
-    started = time.perf_counter()
-    final.fit(combined.clean_text, combined[task])
-    test_score = metrics(test[task], final.predict(test.clean_text), task)
-    test_score["train_time_sec"] = time.perf_counter() - started
-    joblib.dump(final, MODELS_DIR / f"ml_{lang}_{task}_{selected}.joblib")
-    print(f"{task} | selected={selected} | test Macro-F1={test_score['macro_f1']:.4f}", flush=True)
-    return {"selected_model": selected, "validation": scores, "test": {selected: test_score},
-            "refit": "train+validation"}
+    result = {
+        "target_macro_f1": TARGET_MACRO_F1,
+        "split_manifest": json.loads((PREPARED_DIR / "split_manifest.json").read_text()),
+    }
+    with threadpool_limits(limits=2):
+        for task, (feature, model) in select_winners(scores).items():
+            selected = configuration_id(feature, model)
+            rows = scores[scores.Task.eq(task)].drop(columns="Task")
+            validation_scores = {
+                configuration_id(row["Feature"], row["Model"]): {
+                    "feature": row["Feature"], "classifier": row["Model"],
+                    "accuracy": row["Accuracy"], "macro_f1": row["Macro F1"],
+                    "weighted_f1": row["Weighted F1"], "feature_time_sec": row["Feature seconds"],
+                    "train_time_sec": row["Train seconds"],
+                    **({"mae": row["MAE"]} if task == "rating" else {}),
+                }
+                for row in rows.to_dict("records")
+            }
+            started = time.perf_counter()
+            pipeline = make_pipeline(feature, model).fit(combined.clean_text, combined[task])
+            train_seconds = time.perf_counter() - started
+            prediction = pipeline.predict(test.clean_text)
+            test_score = evaluate(test[task], prediction, task)
+            test_score["confusion_matrix"] = confusion_matrix(test[task], prediction).tolist()
+            test_score["train_time_sec"] = train_seconds
+            joblib.dump(pipeline, MODELS_DIR / f"ml_vi_{task}_{selected}.joblib")
+            result[f"vi_{task}"] = {
+                "selected_model": selected, "validation": validation_scores,
+                "test": {selected: test_score}, "refit": "train+validation",
+                "target_reached_on_validation": validation_scores[selected]["macro_f1"] >= TARGET_MACRO_F1,
+                "target_reached_on_test": test_score["macro_f1"] >= TARGET_MACRO_F1,
+            }
+            print(f"{task} | {feature} + {model} | Test Macro-F1={test_score['macro_f1']:.4f}", flush=True)
+    (REPORTS_DIR / "ml_results.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
 
 
 def main():
-    MODELS_DIR.mkdir(exist_ok=True)
-    REPORTS_DIR.mkdir(exist_ok=True)
-    splits = prepare_vietnamese_dataset()
-    with threadpool_limits(limits=2):
-        result = {f"vi_{task}": train_and_eval("vi", task, splits)
-                  for task in ("sentiment", "rating")}
-    result["split_manifest"] = json.loads((PREPARED_DIR / "split_manifest.json").read_text())
-    (REPORTS_DIR / "ml_results.json").write_text(json.dumps(result, indent=2) + "\n")
+    train, validation, test = prepare_vietnamese_dataset()
+    scores = validation_benchmark(train, validation)
+    refit_and_save_results(scores, train, validation, test)
 
 
 if __name__ == "__main__":

@@ -1,13 +1,13 @@
 {
   "total": 2831,
-  "errors": 1270,
-  "error_rate": 0.4486,
+  "errors": 1193,
+  "error_rate": 0.4214,
   "top_pairs": {
-    "5 star -> 4 star": 207,
-    "4 star -> 5 star": 134,
-    "3 star -> 2 star": 106,
-    "4 star -> 3 star": 106,
-    "2 star -> 1 star": 91
+    "5 star -> 4 star": 255,
+    "4 star -> 5 star": 119,
+    "4 star -> 3 star": 105,
+    "2 star -> 1 star": 93,
+    "3 star -> 2 star": 88
   },
   "cases": [
     {
@@ -16,11 +16,11 @@
     },
     {
       "type": "5 star -> 4 star",
-      "text": "Máy sau khi cập nhật thì lỗi định vị và  hào pin nhưng sau 2 tuần thì tự động trở lại bình thường. Ai bị những lỗi này sau khi cập nhật thì đừng lo nhé, bây giờ máy mình ổn định lại, sài rất ok"
+      "text": "Tôi mất hộp sạc, nên muốn mua lại hộp sạc bên mình có bán không a"
     },
     {
       "type": "5 star -> 4 star",
-      "text": "Ok mà điều dòng mới ios còn mới nên còn nhiều lỗi Hy vọng bản 18.1 sửa tất cả các lỗi sài ổn định hơn"
+      "text": "Sản phẩm đẹp, đúng thực tế, nghe ổn"
     },
     {
       "type": "4 star -> 5 star",
@@ -28,23 +28,11 @@
     },
     {
       "type": "4 star -> 5 star",
-      "text": "Máy đẹp,thích cái màn hình full view,với lại camera pop up,mặt lưng phải nói là xuất sắc,nhạc vòm ấm tai,vãi mỗi cái ốp lưng tặng kèm, xe tăng cán chắc đứt xích, gắn zô tội cái dt lun"
+      "text": "Cũ mà tốt nghe hay"
     },
     {
       "type": "4 star -> 5 star",
-      "text": "Thiết kế đẹp, sang trọng. cấu hình tương đối mạnh, xài mượt mà, pin điện thoại lâu, chụp hình chân dung đẹp và sáng"
-    },
-    {
-      "type": "3 star -> 2 star",
-      "text": "Điện thoại e mỗi khi điện bên kia nghe là bị mất tiếg có tiếng không trong khi đó mạng rất bth mà máy cũ xài mấy năm điện thì ko bị tình trạng như vậy"
-    },
-    {
-      "type": "3 star -> 2 star",
-      "text": "Tai nghe âm thanh hay. Nhưng Mic bị rè cần được hỗ trợ"
-    },
-    {
-      "type": "3 star -> 2 star",
-      "text": "Chán với thiết kế 2 sim mà không nhét được cùng lúc nhược điểm quá lớn .máy ảnh có vẻ kém hơn dòng Samsung"
+      "text": "Máy đẹp,thích cái màn hình full view,với lại camera pop up,mặt lưng phải nói là xuất sắc,nhạc vòm ấm tai,vãi mỗi cái ốp lưng tặng kèm, xe tăng cán chắc đứt xích, gắn zô tội cái dt lun"
     },
     {
       "type": "4 star -> 3 star",
@@ -52,7 +40,7 @@
     },
     {
       "type": "4 star -> 3 star",
-      "text": "Khi chơi game thì nút ngồi trong game bị khựng bấm lúc được lúc không, mà khi test cảm ứng màn hình lại cho ra kết quả bình thường là tại sao"
+      "text": "Sau khi mua về và dùng vài ngày thì thấy mọi thứ đều ổn trừ camera . Test tất cả camera rồi nhưng khi chụp xong thì ảnh rất mờ quay video cũng như thế . Điều thất vọng là camera nó không giống như giới thiệu . Xin nhận lại phản hồi từ MOD"
     },
     {
       "type": "4 star -> 3 star",
@@ -64,11 +52,23 @@
     },
     {
       "type": "2 star -> 1 star",
-      "text": "Máy nhiều lỗi màn hình sử dụng một thời gian sẽ xuất hiện kẻ ngang màn hình \nNút nguồn nút tăng giảm âm lượng bị trễ ấn mấy lần mới được"
+      "text": "Camera tệ lắm luôn, chụp hình bắt khoảng khắc chậm, chụp bị nhoè, màu xấu, quay cũng mờ. Cam thua cả mấy con dòng cũ. Chụp cận cảnh thì k bắt được nét, chụp xa thì nhoè. Cam gì tệ chán hết biết."
     },
     {
       "type": "2 star -> 1 star",
       "text": "Mua được 10 tháng thì tự nhiên sạc không vô.gởi đi bảo hành thì hãng báo là bị gãy chân sạc,không phải lỗi của nhà sản xuất.Nếu muốn thay thì phải thay toàn bộ linh kiện máy với giá 19tr800k...tôi đã từng sử dụng qua nhiều máy iphone sạc ko biết bao nhiu lần rồi mới mua máy này,giờ nói do người dùng nên mới gãy,ko chấp nhận bảo hành..đành ngậm ngùi nhận lại máy vì chi phí sửa quá cao"
+    },
+    {
+      "type": "3 star -> 2 star",
+      "text": "Chán với thiết kế 2 sim mà không nhét được cùng lúc nhược điểm quá lớn .máy ảnh có vẻ kém hơn dòng Samsung"
+    },
+    {
+      "type": "3 star -> 2 star",
+      "text": "Máy sài đc 4 tháng tuột pin kinh khủng h chơi chừng 4 trận liên quân là hết pin haizz vậy mak nói biên 4500 nản"
+    },
+    {
+      "type": "3 star -> 2 star",
+      "text": "Nghe nhạc thì được...gọi thì bên kia không nghe được"
     }
   ]
 }

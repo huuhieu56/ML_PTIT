@@ -1,4 +1,4 @@
-"""Streamlit demo for the five validation-selected notebook configurations."""
+"""Streamlit demo for the validation-selected notebook configurations."""
 import json
 from pathlib import Path
 
@@ -7,7 +7,7 @@ import pandas as pd
 import streamlit as st
 from threadpoolctl import threadpool_limits
 
-from src.demo_models import DEMO_DIR, file_hash
+from src.demo_models import DEMO_DIR, MAX_DEMO_CONFIGS, file_hash
 from src.preprocess import clean_text
 
 ROOT = Path(__file__).resolve().parent
@@ -47,8 +47,8 @@ def load_manifest():
         raise ValueError("Dữ liệu đã thay đổi. Chạy lại notebook và python -m src.demo_models.")
     if file_hash(ROOT / "reports/notebook/validation_scores.csv") != bundle["validation_scores_sha256"]:
         raise ValueError("Kết quả Validation đã thay đổi. Chạy lại python -m src.demo_models.")
-    if len(bundle["configurations"]) != 5:
-        raise ValueError("Bộ demo phải có đúng 5 cấu hình.")
+    if not 1 <= len(bundle["configurations"]) <= MAX_DEMO_CONFIGS:
+        raise ValueError("Số cấu hình demo không hợp lệ.")
     return bundle
 
 
@@ -118,6 +118,7 @@ def main():
         st.stop()
 
     configs = {config["id"]: config for config in bundle["configurations"]}
+    config_count = len(configs)
     sizes = bundle["split_manifest"]["sizes"]
     with st.sidebar:
         st.markdown("### ML PTIT · REVIEW LAB")
@@ -127,7 +128,7 @@ def main():
         for name, label in [("train", "Train · 70%"), ("validation", "Validation · 15%"), ("test", "Test · 15%")]:
             st.write(f"{label}: **{sizes[name]:,}**")
         st.divider()
-        st.markdown("**5 cấu hình từ báo cáo**")
+        st.markdown(f"**{config_count} cấu hình từ báo cáo**")
         for rank, config in enumerate(configs.values(), 1):
             st.caption(f"{rank}. {config['label']}")
         st.caption("Chọn theo trung bình Macro-F1 Validation của hai tác vụ.")
@@ -136,7 +137,7 @@ def main():
     st.title("ML_PTIT")
     st.write("Khám phá cảm xúc và mức hài lòng qua nội dung đánh giá sản phẩm.")
     cols = st.columns(3)
-    cols[0].metric("Cấu hình demo", "5")
+    cols[0].metric("Cấu hình demo", config_count)
     cols[1].metric("Tác vụ dự đoán", "2")
     cols[2].metric("Đánh giá trong Test", f"{sizes['test']:,}")
     prediction_tab, validation_tab, test_tab = st.tabs(["Dự đoán", "So sánh Validation", "Kết quả Test"])
@@ -176,7 +177,7 @@ def main():
                     frame = pd.DataFrame({output["kind"]: output["values"]}, index=output["labels"])
                     st.bar_chart(frame, height=230)
                     if output["kind"] == "Decision score":
-                        st.caption("Decision scores của Linear SVM dùng để so sánh các lớp, không phải xác suất.")
+                        st.caption("Decision scores của SVM dùng để so sánh các lớp, không phải xác suất.")
                     else:
                         st.caption("Xác suất do mô hình ước lượng, không phải mức bảo đảm dự đoán đúng.")
             with st.expander("Xem văn bản sau tiền xử lý"):
@@ -185,7 +186,7 @@ def main():
         st.caption("Quy ước nhãn cảm xúc: 1–2 sao tiêu cực · 3 sao trung tính · 4–5 sao tích cực.")
 
     with validation_tab:
-        st.subheader("5 cấu hình được chọn từ báo cáo")
+        st.subheader(f"{config_count} cấu hình được chọn từ báo cáo")
         st.write("Xếp hạng bằng trung bình Macro-F1 trên Validation của cảm xúc và số sao, với trọng số hai tác vụ bằng nhau.")
         ranking = pd.DataFrame([{"Hạng": i, "Cấu hình": c["label"],
                                  "Macro-F1 trung bình": c["mean_validation_macro_f1"]}
@@ -196,7 +197,7 @@ def main():
 
     with test_tab:
         st.subheader("Kết quả trên Test")
-        st.write("Sau khi chốt 5 cấu hình bằng Validation, mỗi mô hình được học lại trên Train + Validation và đánh giá trên Test.")
+        st.write(f"Sau khi chốt {config_count} cấu hình bằng Validation, mỗi mô hình được học lại trên Train + Validation và đánh giá trên Test.")
         st.caption("Giữ nguyên thứ tự đã chọn bằng Validation. Các điểm Test dưới đây không được dùng để chọn lại mô hình.")
         benchmark_tab(bundle, "test")
         with st.expander("Đọc các chỉ số"):

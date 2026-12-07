@@ -1,13 +1,13 @@
 {
   "total": 2831,
-  "errors": 758,
-  "error_rate": 0.2677,
+  "errors": 734,
+  "error_rate": 0.2593,
   "top_pairs": {
-    "Positive -> Neutral": 250,
-    "Negative -> Neutral": 168,
-    "Neutral -> Negative": 153,
-    "Positive -> Negative": 85,
-    "Neutral -> Positive": 62
+    "Positive -> Neutral": 303,
+    "Negative -> Neutral": 180,
+    "Neutral -> Negative": 126,
+    "Positive -> Negative": 54,
+    "Neutral -> Positive": 50
   },
   "cases": [
     {
@@ -16,27 +16,23 @@
     },
     {
       "type": "Positive -> Neutral",
-      "text": "Khi chơi game thì nút ngồi trong game bị khựng bấm lúc được lúc không, mà khi test cảm ứng màn hình lại cho ra kết quả bình thường là tại sao"
+      "text": "Goog"
     },
     {
       "type": "Positive -> Neutral",
-      "text": "Mình mới sử dụng nên chưa đánh giá đc nhiều máy đẹp, cứng cáp, mượtCó 1 vấn đề không hài lòng, có chương trình trợ giá dán cuong lực cho máy mà cửa hàng lại không dán miếng dáng cường lực cho máy. báo hết toàn hệ thống, vậy trợ giá này không sử dụng đuọc phải ra ngoài ý."
+      "text": "Sau khi mua về và dùng vài ngày thì thấy mọi thứ đều ổn trừ camera . Test tất cả camera rồi nhưng khi chụp xong thì ảnh rất mờ quay video cũng như thế . Điều thất vọng là camera nó không giống như giới thiệu . Xin nhận lại phản hồi từ MOD"
     },
     {
       "type": "Negative -> Neutral",
-      "text": "nghe tạm được nhưng nếu ra đường lúc đông xe là không nghe thấy nhạc luôn phải mở volume hết cỡ mới có thể nghe nhạc được.tệ nhất là tai nghe mới mua hồi đầu tháng 2 mà tới bây giờ 13/3 bắt đầu giở chứng, nhiều lúc kết nối chập chờn và có hai lần đột nhiên chỉ còn một bên tai nghe hoạt động không rõ nguyên do và chừng 3 5 phút sau mới trợ lại bình thường"
+      "text": "Không tốt, mình mua 2 cái từ tháng 8/2025 để vợ mang đi nước ngoài dùng vậy mà đến nay một bên trái đã không nghe được rồi."
     },
     {
       "type": "Negative -> Neutral",
-      "text": "Mình máy 14pro 4g mua được 3 tháng nên rút ra nhận định như thế này chạy trương trình tệ dở hơn máy vivo y19 của mình.camera không được như trông đợi lỡ mua sài rồiChỉ được cái xạc nhanh thôi còn những thứ khác nó cũng bình thường giống máy 45 trẹo vân tay trong màng hình cũng cùi bắp Máy chỉ sử dụng tác vụ bình thường thôiKhuyên mọi người tránh dòng này nhe"
+      "text": "Máy nhiều lỗi màn hình sử dụng một thời gian sẽ xuất hiện kẻ ngang màn hình \nNút nguồn nút tăng giảm âm lượng bị trễ ấn mấy lần mới được"
     },
     {
       "type": "Negative -> Neutral",
-      "text": "Sản phẩm giá 4990 là giá giảm. Nếu chưa giảm 5690. Cảm thấy quá tệ. Màn hình nhìn khó chịu. Khá nhức mắt. Đem so sánh với những máy cùng loại. Thì màn hình mỗi loại màu lại khác nhau. Đã mua đc 1 ngày bây giờ đổi sang mẫu khác thấy màu mỗi máy khác nhau. Lướt web. Facebook nhìn màu rất mỏi mắt"
-    },
-    {
-      "type": "Neutral -> Negative",
-      "text": "Điện thoại e mỗi khi điện bên kia nghe là bị mất tiếg có tiếng không trong khi đó mạng rất bth mà máy cũ xài mấy năm điện thì ko bị tình trạng như vậy"
+      "text": "Tại sao máy vào Google play, và Google photo lại rất lag còn chơi game lại rất mượt vào các ứng dụng của google thì toàn bị lỗi"
     },
     {
       "type": "Neutral -> Negative",
@@ -44,11 +40,15 @@
     },
     {
       "type": "Neutral -> Negative",
+      "text": "Máy sài đc 4 tháng tuột pin kinh khủng h chơi chừng 4 trận liên quân là hết pin haizz vậy mak nói biên 4500 nản"
+    },
+    {
+      "type": "Neutral -> Negative",
       "text": "Sau khi mua được 1 tuần thì lâu lâu vào trong mục \"Điện thoại\" là tự nhảy gọi đi cho all số trong nhật kí, TỰ GỌI liên tục, nhanh tay tắt máy kịp cuộc này lập tức gọi sang số tiếp theo, rất cáu"
     },
     {
       "type": "Positive -> Negative",
-      "text": "Sau khi mua về và dùng vài ngày thì thấy mọi thứ đều ổn trừ camera . Test tất cả camera rồi nhưng khi chụp xong thì ảnh rất mờ quay video cũng như thế . Điều thất vọng là camera nó không giống như giới thiệu . Xin nhận lại phản hồi từ MOD"
+      "text": "Khi chơi game thì nút ngồi trong game bị khựng bấm lúc được lúc không, mà khi test cảm ứng màn hình lại cho ra kết quả bình thường là tại sao"
     },
     {
       "type": "Positive -> Negative",
@@ -64,11 +64,11 @@
     },
     {
       "type": "Neutral -> Positive",
-      "text": "Mình mới mua máy được gần 1 tuần. Cảm nhận máy chơi game ok, pin tạm ổn, xạc nhanh ok, màn hình đẹp, nhưng bắt sóng Wifi & 4g khá kém toàn thấyH & H+ chứ rất ít khi lên 4G . Xem clip facebook thường tải chậm và giật lag."
+      "text": "Xài thấy cũng ổn."
     },
     {
       "type": "Neutral -> Positive",
-      "text": "Mình xài được gần 4 tháng nhưng tình trạng pin của mình là 99% dù mình xài rất kỹ đủ pin mới rút ra và đủ 100% pin nhoè kỹ thuật cho mình hỏi vấn đề này ?"
+      "text": "Mình mới mua máy được gần 1 tuần. Cảm nhận máy chơi game ok, pin tạm ổn, xạc nhanh ok, màn hình đẹp, nhưng bắt sóng Wifi & 4g khá kém toàn thấyH & H+ chứ rất ít khi lên 4G . Xem clip facebook thường tải chậm và giật lag."
     }
   ]
 }

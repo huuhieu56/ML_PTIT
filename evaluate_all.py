@@ -23,7 +23,7 @@ def main():
         results = data[f"vi_{task}"]
         for split in ("validation", "test"):
             rows = [{"Model": name, **score} for name, score in results[split].items()]
-            table = pd.DataFrame(rows).drop(columns="confusion_matrix")
+            table = pd.DataFrame(rows).drop(columns="confusion_matrix", errors="ignore")
             filename = f"benchmark_vi_{task}.csv" if split == "validation" else f"test_vi_{task}.csv"
             table.to_csv(REPORTS_DIR / filename, index=False)
         selected = results["selected_model"]
