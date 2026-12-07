@@ -1,33 +1,78 @@
-import re
+"""Basic text normalization, conflict resolution, and deduplication."""
+
+from __future__ import annotations
+
 import unicodedata
-from underthesea import word_tokenize
+from collections import defaultdict
+from collections.abc import Sequence
 
-TEENCODE = {
-    "k": "không", "ko": "không", "kh": "không", "khg": "không", "hok": "không",
-    "đc": "được", "dc": "được", "dk": "được", "sp": "sản phẩm", "dt": "điện thoại",
-    "đt": "điện thoại", "lap": "laptop", "tl": "trả lời", "rep": "trả lời", "ib": "nhắn tin",
-    "ok": "tốt", "okie": "tốt", "oke": "tốt", "ship": "giao hàng", "nhah": "nhanh",
-    "qúa": "quá", "wa": "quá", "tks": "cảm ơn", "thanks": "cảm ơn", "r": "rồi",
-    "rùi": "rồi", "lun": "luôn", "dởm": "kém chất lượng", "fake": "hàng giả"
-}
+from src.review_types import Issue, PreparationResult, PreparedReview, Review
 
-EMOJIS = {
-    "❤️": " emoji_pos ", "💖": " emoji_pos ", "👍": " emoji_pos ", "⭐": " emoji_pos ",
-    "😍": " emoji_pos ", "😊": " emoji_pos ", "👎": " emoji_neg ", "😡": " emoji_neg ",
-    "🤬": " emoji_neg ", "💔": " emoji_neg ", "😭": " emoji_neg ", "💩": " emoji_neg "
-}
+_SOURCE_ORDER: dict[str, int] = {"tgdd": 0, "vsa": 1}
 
-def clean_text(text: str, is_vietnamese: bool = True, *, segment_words: bool = True) -> str:
-    text = unicodedata.normalize("NFC", str(text))
-    for emoji, token in EMOJIS.items():
-        text = text.replace(emoji, token)
-    text = re.sub(r"https?://\S+|www\.\S+|<.*?>", " ", text.lower())
-    text = re.sub(r"([!?.,~])\1+", r"\1", text)
-    if is_vietnamese:
-        text = " ".join(TEENCODE.get(w, w) for w in text.split())
-        if segment_words:
-            text = word_tokenize(text, format="text")
-    return re.sub(r"\s+", " ", text).strip()
 
-def rating_to_sentiment(rating: int) -> int:
-    return 0 if rating <= 2 else (1 if rating == 3 else 2)
+def review_id_sort_key(review_id: str) -> tuple[int, str, int]:
+    """Return a deterministic sort key ordering by source then numeric record id."""
+    source, sep, num_str = review_id.partition(":")
+    if not sep:
+        raise ValueError(f"Invalid review_id format: {review_id!r}")
+    try:
+        record_number = int(num_str)
+    except ValueError as exc:
+        raise ValueError(f"Invalid record number in review_id: {review_id!r}") from exc
+    return (_SOURCE_ORDER.get(source, 99), source, record_number)
+
+
+def _keep_priority(review: Review) -> tuple[int, int]:
+    """Return priority key (lower wins): VSA test < VSA train < TGDD, then min id."""
+    if review.source == "vsa" and review.upstream_split == "test":
+        tier = 0
+    elif review.source == "vsa" and review.upstream_split == "train":
+        tier = 1
+    else:
+        tier = 2
+    _, _, record_number = review_id_sort_key(review.review_id)
+    return (tier, record_number)
+
+
+def normalize_text(text: str) -> str:
+    """Apply NFC normalization, lowercase, and collapse whitespace."""
+    normalized = unicodedata.normalize("NFC", text).lower()
+    return " ".join(normalized.split())
+
+
+def prepare_reviews(reviews: Sequence[Review]) -> PreparationResult:
+    """Normalize text, drop empty/conflicting groups, and deduplicate by priority."""
+    seen_ids: set[str] = set()
+    grouped: dict[str, list[Review]] = defaultdict(list)
+    issues: list[Issue] = []
+
+    for item in reviews:
+        if item.review_id in seen_ids:
+            raise ValueError(f"Duplicate input review_id: {item.review_id}")
+        seen_ids.add(item.review_id)
+
+        norm = normalize_text(item.raw_text)
+        if not norm:
+            issues.append(Issue(item.review_id, "empty_text", None))
+            continue
+        grouped[norm].append(item)
+
+    kept_reviews: list[PreparedReview] = []
+    for text, group in grouped.items():
+        sentiments = {item.sentiment for item in group}
+        if len(sentiments) > 1:
+            for item in group:
+                issues.append(Issue(item.review_id, "conflicting_sentiment", None))
+            continue
+
+        kept = min(group, key=_keep_priority)
+        kept_reviews.append(PreparedReview(review=kept, text=text))
+        for item in group:
+            if item.review_id != kept.review_id:
+                issues.append(Issue(item.review_id, "duplicate", kept.review_id))
+
+    kept_reviews.sort(key=lambda item: review_id_sort_key(item.review.review_id))
+    issues.sort(key=lambda item: review_id_sort_key(item.review_id))
+
+    return PreparationResult(reviews=tuple(kept_reviews), issues=tuple(issues))

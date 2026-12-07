@@ -1,2 +1,0 @@
-# Preserve review text, embedded newlines and checksums exactly as stored.
-*.csv -text -whitespace

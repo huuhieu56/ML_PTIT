@@ -1,1 +1,1 @@
-# Package initialization
+"""Core package for the PTIT sentiment analysis project."""

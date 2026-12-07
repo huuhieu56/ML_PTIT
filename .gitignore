@@ -6,6 +6,7 @@
 .cursor/
 .opencode/
 .archify/
+.antigravitycli
 agents/
 skills/
 AGENTS.md
@@ -32,3 +33,16 @@ models/
 !.env.example
 .streamlit/secrets.toml
 *.log
+
+# Local tests and static-analysis artifacts
+/test/
+/tests/
+test_*.py
+*_test.py
+*.test.*
+*.spec.*
+__tests__/
+.mypy_cache/
+.ruff_cache/
+/script/verify.sh
+pyproject.toml
