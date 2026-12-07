@@ -1,0 +1,3 @@
+validation_macro_f1,data,feature,model,train_rows,task,accuracy,macro_f1,weighted_f1,mae
+0.6865996459085236,fixed,"TF-IDF từ/ký tự, chuẩn hóa nhẹ",LR C=0.5,13207,sentiment,0.7417873542917697,0.6666194933079773,0.7569629762776676,
+0.492279772847129,purged,"TF-IDF từ/ký tự, chuẩn hóa nhẹ",LR C=0.5,13148,rating,0.5708230307311903,0.48615190241966716,0.580832450297748,0.6057930060049452

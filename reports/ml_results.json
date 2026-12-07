@@ -1,0 +1,456 @@
+{
+  "target_macro_f1": 0.7,
+  "split_manifest": {
+    "config": {
+      "version": 2,
+      "random_state": 42,
+      "segment_words": true,
+      "ratios": [
+        0.7,
+        0.15,
+        0.15
+      ],
+      "raw_sha256": {
+        "vietnamese_sentiment_analysis.csv": "ead9e38c53c1dd43c3f8f211a7bb4fc0b1ede6d2c698644e9a7e618ad9f8dad2",
+        "tgdd_final.csv": "cbf13721bd82062c4135dbccefc73c35f18b509ec652d343e61eb8d4c7f72d69"
+      },
+      "preprocess_sha256": "af7cbb39b31e36b5e0c543092297316ddd1c846d7fb3ce24281fd34d11e62d85"
+    },
+    "input_rows": 22253,
+    "invalid_rows": 0,
+    "empty_rows": 0,
+    "conflicting_rows": 2805,
+    "duplicate_rows_removed": 580,
+    "unique_rows": 18868,
+    "sizes": {
+      "train": 13207,
+      "validation": 2830,
+      "test": 2831
+    },
+    "split_sha256": {
+      "train.csv": "5829e44f1a4739005a627dddb70e3ff1563b9f8a023a6cb72cda1b20b59b8dc1",
+      "validation.csv": "3907d4acdae51a86840c0f07bd26d09d7e77a15a2758be4fcc8e0e2d1778d4a3",
+      "test.csv": "55cda44f0bbb06f25f89c0410cdc342276d63793019347cc7ed8f14539d8cee3"
+    }
+  },
+  "vi_sentiment": {
+    "selected_model": "diem_lr_svm_ngoai_fold_lr_c_0_1",
+    "validation": {
+      "bow_lr": {
+        "feature": "BoW",
+        "classifier": "LR",
+        "accuracy": 0.7381625441696114,
+        "macro_f1": 0.6371598565074669,
+        "weighted_f1": 0.7438310685399637,
+        "feature_time_sec": 1.311023150999972,
+        "train_time_sec": 0.8970477889999984
+      },
+      "bow_svm": {
+        "feature": "BoW",
+        "classifier": "SVM",
+        "accuracy": 0.7229681978798587,
+        "macro_f1": 0.6080357327522349,
+        "weighted_f1": 0.7224112084487171,
+        "feature_time_sec": 1.311023150999972,
+        "train_time_sec": 8.204324826999937
+      },
+      "tf_idf_lr": {
+        "feature": "TF-IDF",
+        "classifier": "LR",
+        "accuracy": 0.7501766784452297,
+        "macro_f1": 0.6729501389774756,
+        "weighted_f1": 0.7645758584268755,
+        "feature_time_sec": 1.0969791910000597,
+        "train_time_sec": 0.3298450000000912
+      },
+      "tf_idf_svm": {
+        "feature": "TF-IDF",
+        "classifier": "SVM",
+        "accuracy": 0.7544169611307421,
+        "macro_f1": 0.6454969811093533,
+        "weighted_f1": 0.7537523228801076,
+        "feature_time_sec": 1.0969791910000597,
+        "train_time_sec": 0.3249387570000408
+      },
+      "word2vec_gaussian_nb": {
+        "feature": "Word2Vec",
+        "classifier": "Gaussian NB",
+        "accuracy": 0.5515901060070671,
+        "macro_f1": 0.4924856426638405,
+        "weighted_f1": 0.5672993221954473,
+        "feature_time_sec": 24.680381608999937,
+        "train_time_sec": 0.0672147079999376
+      },
+      "word2vec_lr": {
+        "feature": "Word2Vec",
+        "classifier": "LR",
+        "accuracy": 0.7074204946996466,
+        "macro_f1": 0.6390495009613636,
+        "weighted_f1": 0.7275053444263619,
+        "feature_time_sec": 24.680381608999937,
+        "train_time_sec": 1.1189968610000278
+      },
+      "word2vec_random_forest": {
+        "feature": "Word2Vec",
+        "classifier": "Random Forest",
+        "accuracy": 0.7459363957597173,
+        "macro_f1": 0.5741481081512728,
+        "weighted_f1": 0.7082882556056751,
+        "feature_time_sec": 24.680381608999937,
+        "train_time_sec": 13.342537603999972
+      },
+      "word2vec_lightgbm": {
+        "feature": "Word2Vec",
+        "classifier": "LightGBM",
+        "accuracy": 0.7473498233215548,
+        "macro_f1": 0.6545967155020234,
+        "weighted_f1": 0.7513692757489322,
+        "feature_time_sec": 24.680381608999937,
+        "train_time_sec": 40.925308211000015
+      },
+      "tf_idf_tu_ky_tu_lr": {
+        "feature": "TF-IDF từ + ký tự",
+        "classifier": "LR",
+        "accuracy": 0.7597173144876325,
+        "macro_f1": 0.6758296005885972,
+        "weighted_f1": 0.7695649984261823,
+        "feature_time_sec": 14.17773251199992,
+        "train_time_sec": 6.128763269000046
+      },
+      "tf_idf_tu_ky_tu_lr_c_4": {
+        "feature": "TF-IDF từ + ký tự",
+        "classifier": "LR (C=4)",
+        "accuracy": 0.7632508833922261,
+        "macro_f1": 0.6683964152473387,
+        "weighted_f1": 0.7677442134311818,
+        "feature_time_sec": 14.17773251199992,
+        "train_time_sec": 11.779084476000207
+      },
+      "tf_idf_tu_ky_tu_svm_c_0_25": {
+        "feature": "TF-IDF từ + ký tự",
+        "classifier": "SVM (C=0.25)",
+        "accuracy": 0.772791519434629,
+        "macro_f1": 0.6632433187437564,
+        "weighted_f1": 0.7693725394311798,
+        "feature_time_sec": 14.17773251199992,
+        "train_time_sec": 4.894947469000044
+      },
+      "tf_idf_tu_ky_tu_knn": {
+        "feature": "TF-IDF từ + ký tự",
+        "classifier": "KNN",
+        "accuracy": 0.719434628975265,
+        "macro_f1": 0.5521320894309314,
+        "weighted_f1": 0.6856095496852681,
+        "feature_time_sec": 14.17773251199992,
+        "train_time_sec": 0.0191964539999389
+      },
+      "tf_idf_tu_ky_tu_svm_ty_so_lop": {
+        "feature": "TF-IDF từ + ký tự",
+        "classifier": "SVM tỷ số lớp",
+        "accuracy": 0.7795053003533569,
+        "macro_f1": 0.6847845954904875,
+        "weighted_f1": 0.7815717450372388,
+        "feature_time_sec": 14.17773251199992,
+        "train_time_sec": 7.290981231999922
+      },
+      "tf_idf_word2vec_lr_c_0_5": {
+        "feature": "TF-IDF + Word2Vec",
+        "classifier": "LR (C=0.5)",
+        "accuracy": 0.7540636042402827,
+        "macro_f1": 0.6788171559724647,
+        "weighted_f1": 0.7677321373867918,
+        "feature_time_sec": 40.60695934499995,
+        "train_time_sec": 11.644325807999849
+      },
+      "diem_lr_ngoai_fold_lr": {
+        "feature": "Điểm LR ngoài fold",
+        "classifier": "LR",
+        "accuracy": 0.7487632508833922,
+        "macro_f1": 0.6833721195385526,
+        "weighted_f1": 0.7698000555476501,
+        "feature_time_sec": 63.62495237400003,
+        "train_time_sec": 0.1313304360000984
+      },
+      "diem_lr_svm_ngoai_fold_lr_c_0_1": {
+        "feature": "Điểm LR + SVM ngoài fold",
+        "classifier": "LR (C=0.1)",
+        "accuracy": 0.7505300353356891,
+        "macro_f1": 0.6887066156526737,
+        "weighted_f1": 0.7732736469870027,
+        "feature_time_sec": 98.40204421700014,
+        "train_time_sec": 0.3404901960000188
+      },
+      "diem_lr_svm_ngoai_fold_lr": {
+        "feature": "Điểm LR + SVM ngoài fold",
+        "classifier": "LR",
+        "accuracy": 0.7505300353356891,
+        "macro_f1": 0.6879641131815045,
+        "weighted_f1": 0.7732329594919854,
+        "feature_time_sec": 98.40204421700014,
+        "train_time_sec": 0.53344385399987
+      }
+    },
+    "test": {
+      "diem_lr_svm_ngoai_fold_lr_c_0_1": {
+        "accuracy": 0.7407276580713529,
+        "macro_f1": 0.6773978482839244,
+        "weighted_f1": 0.7628502543574821,
+        "confusion_matrix": [
+          [
+            508,
+            180,
+            21
+          ],
+          [
+            126,
+            263,
+            50
+          ],
+          [
+            54,
+            303,
+            1326
+          ]
+        ],
+        "train_time_sec": 52.50954389200001
+      }
+    },
+    "refit": "train+validation",
+    "target_reached_on_validation": false,
+    "target_reached_on_test": false
+  },
+  "vi_rating": {
+    "selected_model": "diem_lr_svm_ngoai_fold_lr_c_0_1",
+    "validation": {
+      "bow_lr": {
+        "feature": "BoW",
+        "classifier": "LR",
+        "accuracy": 0.5374558303886926,
+        "macro_f1": 0.4441579776467639,
+        "weighted_f1": 0.5445932135430861,
+        "feature_time_sec": 1.311023150999972,
+        "train_time_sec": 1.947534350000069,
+        "mae": 0.6636042402826855
+      },
+      "bow_svm": {
+        "feature": "BoW",
+        "classifier": "SVM",
+        "accuracy": 0.507773851590106,
+        "macro_f1": 0.400952106658001,
+        "weighted_f1": 0.5068197165255361,
+        "feature_time_sec": 1.311023150999972,
+        "train_time_sec": 11.538839575999988,
+        "mae": 0.7477031802120141
+      },
+      "tf_idf_lr": {
+        "feature": "TF-IDF",
+        "classifier": "LR",
+        "accuracy": 0.5540636042402827,
+        "macro_f1": 0.4772188199498811,
+        "weighted_f1": 0.5685465909593386,
+        "feature_time_sec": 1.0969791910000597,
+        "train_time_sec": 0.3138834100000167,
+        "mae": 0.6197879858657244
+      },
+      "tf_idf_svm": {
+        "feature": "TF-IDF",
+        "classifier": "SVM",
+        "accuracy": 0.546643109540636,
+        "macro_f1": 0.4376918789076148,
+        "weighted_f1": 0.544898194983433,
+        "feature_time_sec": 1.0969791910000597,
+        "train_time_sec": 0.6041146549999894,
+        "mae": 0.6667844522968198
+      },
+      "word2vec_gaussian_nb": {
+        "feature": "Word2Vec",
+        "classifier": "Gaussian NB",
+        "accuracy": 0.4024734982332155,
+        "macro_f1": 0.3224364833671498,
+        "weighted_f1": 0.4073840087483585,
+        "feature_time_sec": 24.680381608999937,
+        "train_time_sec": 0.0770791669999653,
+        "mae": 1.3247349823321557
+      },
+      "word2vec_lr": {
+        "feature": "Word2Vec",
+        "classifier": "LR",
+        "accuracy": 0.5222614840989399,
+        "macro_f1": 0.4498117000987677,
+        "weighted_f1": 0.5392704839661708,
+        "feature_time_sec": 24.680381608999937,
+        "train_time_sec": 1.5922934710000618,
+        "mae": 0.7021201413427561
+      },
+      "word2vec_random_forest": {
+        "feature": "Word2Vec",
+        "classifier": "Random Forest",
+        "accuracy": 0.568904593639576,
+        "macro_f1": 0.378166019873017,
+        "weighted_f1": 0.4997887843284409,
+        "feature_time_sec": 24.680381608999937,
+        "train_time_sec": 14.927602395999996,
+        "mae": 0.7208480565371025
+      },
+      "word2vec_lightgbm": {
+        "feature": "Word2Vec",
+        "classifier": "LightGBM",
+        "accuracy": 0.5696113074204947,
+        "macro_f1": 0.461659108852733,
+        "weighted_f1": 0.5641940324236234,
+        "feature_time_sec": 24.680381608999937,
+        "train_time_sec": 67.95404716200005,
+        "mae": 0.6349823321554771
+      },
+      "tf_idf_tu_ky_tu_lr": {
+        "feature": "TF-IDF từ + ký tự",
+        "classifier": "LR",
+        "accuracy": 0.5777385159010601,
+        "macro_f1": 0.4865874755749755,
+        "weighted_f1": 0.5850816390973355,
+        "feature_time_sec": 14.17773251199992,
+        "train_time_sec": 26.201824249000083,
+        "mae": 0.5936395759717314
+      },
+      "tf_idf_tu_ky_tu_lr_c_4": {
+        "feature": "TF-IDF từ + ký tự",
+        "classifier": "LR (C=4)",
+        "accuracy": 0.5653710247349824,
+        "macro_f1": 0.4655427793316106,
+        "weighted_f1": 0.567188458054754,
+        "feature_time_sec": 14.17773251199992,
+        "train_time_sec": 50.36822703799999,
+        "mae": 0.6197879858657244
+      },
+      "tf_idf_tu_ky_tu_svm_c_0_25": {
+        "feature": "TF-IDF từ + ký tự",
+        "classifier": "SVM (C=0.25)",
+        "accuracy": 0.5823321554770318,
+        "macro_f1": 0.4636215400014807,
+        "weighted_f1": 0.5730476665374096,
+        "feature_time_sec": 14.17773251199992,
+        "train_time_sec": 6.799378631999844,
+        "mae": 0.6070671378091873
+      },
+      "tf_idf_tu_ky_tu_knn": {
+        "feature": "TF-IDF từ + ký tự",
+        "classifier": "KNN",
+        "accuracy": 0.545583038869258,
+        "macro_f1": 0.3833977993458018,
+        "weighted_f1": 0.4984304120330278,
+        "feature_time_sec": 14.17773251199992,
+        "train_time_sec": 0.0612802890000239,
+        "mae": 0.7932862190812721
+      },
+      "tf_idf_tu_ky_tu_svm_ty_so_lop": {
+        "feature": "TF-IDF từ + ký tự",
+        "classifier": "SVM tỷ số lớp",
+        "accuracy": 0.5897526501766784,
+        "macro_f1": 0.4704305122040811,
+        "weighted_f1": 0.5800378951159608,
+        "feature_time_sec": 14.17773251199992,
+        "train_time_sec": 11.335444646000042,
+        "mae": 0.5823321554770318
+      },
+      "tf_idf_word2vec_lr_c_0_5": {
+        "feature": "TF-IDF + Word2Vec",
+        "classifier": "LR (C=0.5)",
+        "accuracy": 0.5674911660777385,
+        "macro_f1": 0.4818470846436365,
+        "weighted_f1": 0.5775019274585381,
+        "feature_time_sec": 40.60695934499995,
+        "train_time_sec": 20.68218188800006,
+        "mae": 0.6049469964664311
+      },
+      "tf_idf_word2vec_lr_thu_bac": {
+        "feature": "TF-IDF + Word2Vec",
+        "classifier": "LR thứ bậc",
+        "accuracy": 0.5950530035335689,
+        "macro_f1": 0.492494120133141,
+        "weighted_f1": 0.5934159537235973,
+        "feature_time_sec": 40.60695934499995,
+        "train_time_sec": 5.500838539999904,
+        "mae": 0.5515901060070671
+      },
+      "diem_lr_ngoai_fold_lr": {
+        "feature": "Điểm LR ngoài fold",
+        "classifier": "LR",
+        "accuracy": 0.5752650176678445,
+        "macro_f1": 0.5017930083771869,
+        "weighted_f1": 0.5895551384443328,
+        "feature_time_sec": 118.26479135700016,
+        "train_time_sec": 0.3959741930000291,
+        "mae": 0.5547703180212014
+      },
+      "diem_lr_svm_ngoai_fold_lr_c_0_1": {
+        "feature": "Điểm LR + SVM ngoài fold",
+        "classifier": "LR (C=0.1)",
+        "accuracy": 0.5855123674911661,
+        "macro_f1": 0.5117777648369992,
+        "weighted_f1": 0.6001525266083783,
+        "feature_time_sec": 161.79163710800003,
+        "train_time_sec": 0.5789475829999446,
+        "mae": 0.5296819787985866
+      },
+      "diem_lr_svm_ngoai_fold_lr": {
+        "feature": "Điểm LR + SVM ngoài fold",
+        "classifier": "LR",
+        "accuracy": 0.5844522968197879,
+        "macro_f1": 0.5092524288423647,
+        "weighted_f1": 0.598848050973408,
+        "feature_time_sec": 161.79163710800003,
+        "train_time_sec": 1.2488805520001731,
+        "mae": 0.5314487632508834
+      }
+    },
+    "test": {
+      "diem_lr_svm_ngoai_fold_lr_c_0_1": {
+        "accuracy": 0.5785941363475804,
+        "macro_f1": 0.504410120183016,
+        "weighted_f1": 0.5919424681551809,
+        "mae": 0.5634051571882727,
+        "confusion_matrix": [
+          [
+            287,
+            82,
+            51,
+            18,
+            6
+          ],
+          [
+            93,
+            88,
+            69,
+            12,
+            3
+          ],
+          [
+            62,
+            88,
+            192,
+            84,
+            13
+          ],
+          [
+            13,
+            26,
+            105,
+            198,
+            119
+          ],
+          [
+            22,
+            14,
+            58,
+            255,
+            873
+          ]
+        ],
+        "train_time_sec": 91.38326086100005
+      }
+    },
+    "refit": "train+validation",
+    "target_reached_on_validation": false,
+    "target_reached_on_test": false
+  }
+}

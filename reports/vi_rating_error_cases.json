@@ -1,0 +1,74 @@
+{
+  "total": 2831,
+  "errors": 1193,
+  "error_rate": 0.4214,
+  "top_pairs": {
+    "5 star -> 4 star": 255,
+    "4 star -> 5 star": 119,
+    "4 star -> 3 star": 105,
+    "2 star -> 1 star": 93,
+    "3 star -> 2 star": 88
+  },
+  "cases": [
+    {
+      "type": "5 star -> 4 star",
+      "text": "Máy Ok. Nghe gọi, nghe nhạc ghi âm.  Tuy có phần xem Video, nhưng không dùng được"
+    },
+    {
+      "type": "5 star -> 4 star",
+      "text": "Tôi mất hộp sạc, nên muốn mua lại hộp sạc bên mình có bán không a"
+    },
+    {
+      "type": "5 star -> 4 star",
+      "text": "Sản phẩm đẹp, đúng thực tế, nghe ổn"
+    },
+    {
+      "type": "4 star -> 5 star",
+      "text": "Máy khá là ok.cầm nắm chắc tay.phím dễ thao tác.nhân viên giao hàng nhiệt tình:3 có cái chuông trong đt hơi củ chuối xíu:D nhất định sẽ quay lại tgdd:3"
+    },
+    {
+      "type": "4 star -> 5 star",
+      "text": "Cũ mà tốt nghe hay"
+    },
+    {
+      "type": "4 star -> 5 star",
+      "text": "Máy đẹp,thích cái màn hình full view,với lại camera pop up,mặt lưng phải nói là xuất sắc,nhạc vòm ấm tai,vãi mỗi cái ốp lưng tặng kèm, xe tăng cán chắc đứt xích, gắn zô tội cái dt lun"
+    },
+    {
+      "type": "4 star -> 3 star",
+      "text": "Máy sài cảm nhận như pin hơi tuột nhanh nếu gửi hãng thẩm định mấy bao nhiu ngày mới có kết quả hai bị lỗi nhỏ . k nhận vân tay"
+    },
+    {
+      "type": "4 star -> 3 star",
+      "text": "Sau khi mua về và dùng vài ngày thì thấy mọi thứ đều ổn trừ camera . Test tất cả camera rồi nhưng khi chụp xong thì ảnh rất mờ quay video cũng như thế . Điều thất vọng là camera nó không giống như giới thiệu . Xin nhận lại phản hồi từ MOD"
+    },
+    {
+      "type": "4 star -> 3 star",
+      "text": "Máy mình còn thời gian bảo hành nhưng dây sạc theo máy bị lỗi thì có đc thay dây ko"
+    },
+    {
+      "type": "2 star -> 1 star",
+      "text": "Tôi mới nhận hàng hôm qua, sạc cả ngày, và kq nghe chưa đến 1h đồng hồ đã hết pin, đề nghị bên tgdđ kiểm tra lại sp đã xuất kho cho tôi"
+    },
+    {
+      "type": "2 star -> 1 star",
+      "text": "Camera tệ lắm luôn, chụp hình bắt khoảng khắc chậm, chụp bị nhoè, màu xấu, quay cũng mờ. Cam thua cả mấy con dòng cũ. Chụp cận cảnh thì k bắt được nét, chụp xa thì nhoè. Cam gì tệ chán hết biết."
+    },
+    {
+      "type": "2 star -> 1 star",
+      "text": "Mua được 10 tháng thì tự nhiên sạc không vô.gởi đi bảo hành thì hãng báo là bị gãy chân sạc,không phải lỗi của nhà sản xuất.Nếu muốn thay thì phải thay toàn bộ linh kiện máy với giá 19tr800k...tôi đã từng sử dụng qua nhiều máy iphone sạc ko biết bao nhiu lần rồi mới mua máy này,giờ nói do người dùng nên mới gãy,ko chấp nhận bảo hành..đành ngậm ngùi nhận lại máy vì chi phí sửa quá cao"
+    },
+    {
+      "type": "3 star -> 2 star",
+      "text": "Chán với thiết kế 2 sim mà không nhét được cùng lúc nhược điểm quá lớn .máy ảnh có vẻ kém hơn dòng Samsung"
+    },
+    {
+      "type": "3 star -> 2 star",
+      "text": "Máy sài đc 4 tháng tuột pin kinh khủng h chơi chừng 4 trận liên quân là hết pin haizz vậy mak nói biên 4500 nản"
+    },
+    {
+      "type": "3 star -> 2 star",
+      "text": "Nghe nhạc thì được...gọi thì bên kia không nghe được"
+    }
+  ]
+}

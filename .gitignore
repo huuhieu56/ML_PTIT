@@ -1,0 +1,34 @@
+# Local coding agents and skills
+.agents/
+.agent/
+.codex/
+.claude/
+.cursor/
+.opencode/
+.archify/
+agents/
+skills/
+AGENTS.md
+SKILL.md
+skills-lock.json
+
+# Course material (local reference only)
+docs/
+
+# Python and test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Reproducible trained artifacts; export locally before starting the demo
+models/
+
+# Local configuration and temporary files
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.log

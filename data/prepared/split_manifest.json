@@ -1,0 +1,33 @@
+{
+  "config": {
+    "version": 2,
+    "random_state": 42,
+    "segment_words": true,
+    "ratios": [
+      0.7,
+      0.15,
+      0.15
+    ],
+    "raw_sha256": {
+      "vietnamese_sentiment_analysis.csv": "ead9e38c53c1dd43c3f8f211a7bb4fc0b1ede6d2c698644e9a7e618ad9f8dad2",
+      "tgdd_final.csv": "cbf13721bd82062c4135dbccefc73c35f18b509ec652d343e61eb8d4c7f72d69"
+    },
+    "preprocess_sha256": "af7cbb39b31e36b5e0c543092297316ddd1c846d7fb3ce24281fd34d11e62d85"
+  },
+  "input_rows": 22253,
+  "invalid_rows": 0,
+  "empty_rows": 0,
+  "conflicting_rows": 2805,
+  "duplicate_rows_removed": 580,
+  "unique_rows": 18868,
+  "sizes": {
+    "train": 13207,
+    "validation": 2830,
+    "test": 2831
+  },
+  "split_sha256": {
+    "train.csv": "5829e44f1a4739005a627dddb70e3ff1563b9f8a023a6cb72cda1b20b59b8dc1",
+    "validation.csv": "3907d4acdae51a86840c0f07bd26d09d7e77a15a2758be4fcc8e0e2d1778d4a3",
+    "test.csv": "55cda44f0bbb06f25f89c0410cdc342276d63793019347cc7ed8f14539d8cee3"
+  }
+}
