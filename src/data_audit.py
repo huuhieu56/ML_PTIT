@@ -1,65 +1,99 @@
-"""Audit review overlap without fitting a vocabulary or using holdout labels."""
-import hashlib
-import re
-import unicodedata
+"""Tabular audit summaries for raw reviews, exclusions, splits, and text lengths."""
 
-import numpy as np
-import pandas as pd
-from scipy.sparse import coo_matrix
-from scipy.sparse.csgraph import connected_components
-from sklearn.feature_extraction.text import HashingVectorizer
+from __future__ import annotations
 
-from src.downloads import download_cached
+from collections import Counter
+from collections.abc import Sequence
 
-VISFD_URL = "https://huggingface.co/datasets/visolex/ViSFD/resolve/7923cbb5dd0ae95d8016828accceb70e4a22daa5/ViSFD.csv"
-VISFD_HASH = "ad199416688961e67c22542dd741171932d86f6c7ef067af4ae3a2d01908fc22"
-HELPFUL_COUNT = re.compile(r"^\s*hữu ích\s*\(\s*\d+\s*\)\s*", re.IGNORECASE)
+import pandas as pd  # type: ignore[import-untyped]
 
+from src.review_types import (
+    DatasetSplit,
+    Issue,
+    PreparedReview,
+    Review,
+    Sentiment,
+    Source,
+    Split,
+)
 
-def load_visfd(path):
-    local = download_cached(VISFD_URL, path)
-    if hashlib.sha256(local.read_bytes()).hexdigest() != VISFD_HASH:
-        raise ValueError(f"Checksum mismatch for {local}")
-    return pd.read_csv(local)
-
-
-def light_text(text):
-    normalized = unicodedata.normalize("NFC", text).casefold()
-    normalized = HELPFUL_COUNT.sub("", normalized)
-    normalized = re.sub(r"https?://\S+|www\.\S+|<[^>]+>", " ", normalized)
-    return " ".join(normalized.split())
+_SOURCES: tuple[Source, ...] = ("tgdd", "vsa")
+_SPLITS: tuple[Split, ...] = ("train", "validation", "test")
+_SENTIMENTS: tuple[Sentiment, ...] = ("negative", "positive")
 
 
-def overlap_key(text):
-    normalized = unicodedata.normalize("NFC", text).casefold()
-    return " ".join(re.findall(r"[^\W_]+", HELPFUL_COUNT.sub("", normalized)))
+def summarize_raw(reviews: Sequence[Review]) -> pd.DataFrame:
+    """Summarize valid raw review counts by source, upstream split, and rating."""
+    columns = ["source", "upstream_split", "rating", "n"]
+    if not reviews:
+        return pd.DataFrame(columns=columns)
+
+    counts: Counter[tuple[str, str, int]] = Counter(
+        (
+            item.source,
+            item.upstream_split if item.upstream_split is not None else "unassigned",
+            int(item.rating),
+        )
+        for item in reviews
+    )
+    rows = [
+        {"source": source, "upstream_split": upstream_split, "rating": rating, "n": n}
+        for (source, upstream_split, rating), n in sorted(counts.items())
+    ]
+    return pd.DataFrame(rows, columns=columns)
 
 
-def overlap_groups(texts, similarity=0.92):
-    """Group punctuation duplicates and long reviews with high character overlap."""
-    keys = [overlap_key(text) for text in texts]
-    exact, left, right = {}, [], []
-    for index, key in enumerate(keys):
-        if not key:
-            continue
-        if key in exact:
-            left.append(index)
-            right.append(exact[key])
-        else:
-            exact[key] = index
+def summarize_issues(issues: Sequence[Issue]) -> pd.DataFrame:
+    """Summarize excluded records by source and exclusion reason."""
+    columns = ["source", "reason", "n"]
+    if not issues:
+        return pd.DataFrame(columns=columns)
 
-    long_ids = np.array([i for key, i in exact.items() if len(key.split()) >= 6], dtype=int)
-    if len(long_ids):
-        features = HashingVectorizer(
-            analyzer="char", ngram_range=(3, 5), n_features=2 ** 19, alternate_sign=False,
-            binary=True, dtype=np.float32,
-        ).transform([keys[i] for i in long_ids])
-        transposed = features.T.tocsr()
-        for offset in range(0, len(long_ids), 192):
-            matches = (features[offset:offset + 192] @ transposed).tocoo()
-            rows = matches.row + offset
-            keep = (matches.data >= similarity) & (rows < matches.col)
-            left.extend(long_ids[rows[keep]])
-            right.extend(long_ids[matches.col[keep]])
-    graph = coo_matrix((np.ones(len(left), dtype=np.int8), (left, right)), shape=(len(keys), len(keys)))
-    return connected_components(graph, directed=False)[1]
+    counts: Counter[tuple[str, str]] = Counter(
+        (item.review_id.partition(":")[0], item.reason) for item in issues
+    )
+    rows = [
+        {"source": source, "reason": reason, "n": n}
+        for (source, reason), n in sorted(counts.items())
+    ]
+    return pd.DataFrame(rows, columns=columns)
+
+
+def summarize_splits(splits: DatasetSplit) -> pd.DataFrame:
+    """Summarize split sizes across all (source, split, label) combinations."""
+    counts: Counter[tuple[Source, Split, Sentiment]] = Counter()
+    for split_name in _SPLITS:
+        subset = getattr(splits, split_name)
+        for item in subset:
+            counts[(item.review.source, split_name, item.review.sentiment)] += 1
+
+    rows = [
+        {
+            "source": source,
+            "split": split_name,
+            "label": label,
+            "n": counts[(source, split_name, label)],
+        }
+        for source in _SOURCES
+        for split_name in _SPLITS
+        for label in _SENTIMENTS
+    ]
+    return pd.DataFrame(rows, columns=["source", "split", "label", "n"])
+
+
+def text_lengths(reviews: Sequence[PreparedReview]) -> pd.DataFrame:
+    """Compute normalized character length for each prepared review."""
+    columns = ["review_id", "source", "rating", "char_count"]
+    if not reviews:
+        return pd.DataFrame(columns=columns)
+
+    rows = [
+        {
+            "review_id": item.review.review_id,
+            "source": item.review.source,
+            "rating": int(item.review.rating),
+            "char_count": len(item.text),
+        }
+        for item in reviews
+    ]
+    return pd.DataFrame(rows, columns=columns)

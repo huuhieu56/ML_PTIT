@@ -1,172 +1,248 @@
-"""Text representations fitted inside the training pipeline."""
+"""Text tokenization and feature extraction for BoW, TF-IDF, and Word2Vec."""
+
+from __future__ import annotations
+
 import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Literal, TypeAlias
 
 import numpy as np
-from gensim.models import Word2Vec
-from sklearn.base import BaseEstimator, TransformerMixin
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import StratifiedKFold
-from sklearn.multiclass import OneVsRestClassifier
-from sklearn.pipeline import FeatureUnion, make_pipeline
-from sklearn.preprocessing import Normalizer, StandardScaler
-from sklearn.svm import LinearSVC
-from sklearn.utils.validation import check_is_fitted
+from gensim.models import KeyedVectors, Word2Vec  # type: ignore[import-untyped]
+from numpy.typing import NDArray
+from scipy.sparse import csr_matrix  # type: ignore[import-untyped]
+from sklearn.feature_extraction.text import (  # type: ignore[import-untyped]
+    CountVectorizer,
+    TfidfVectorizer,
+)
+
+TOKEN_PATTERN = re.compile(r"[^\W_]+", re.UNICODE)
+
+FeatureKind = Literal["bow", "tfidf", "word2vec"]
 
 
-def tokenize(text):
-    return text.split()
+@dataclass(frozen=True)
+class BowConfig:
+    """Configuration for Bag-of-Words count vectors."""
+
+    ngram_range: tuple[int, int] = (1, 1)
+    min_df: int = 2
 
 
-class Word2VecFeatures(TransformerMixin, BaseEstimator):
-    """Pool in-vocabulary token embeddings into one vector per review."""
+@dataclass(frozen=True)
+class TfidfConfig:
+    """Configuration for TF-IDF weighted sparse vectors."""
 
-    def __init__(self, vector_size=100, window=5, epochs=20, pooling="mean"):
-        self.vector_size = vector_size
-        self.window = window
-        self.epochs = epochs
-        self.pooling = pooling
+    ngram_range: tuple[int, int] = (1, 1)
+    min_df: int = 2
+    smooth_idf: bool = False
+    sublinear_tf: bool = False
 
-    def fit(self, X, y=None):
-        model = Word2Vec(
-            sentences=[tokenize(text) for text in X], vector_size=self.vector_size,
-            window=self.window, min_count=2, sg=1, epochs=self.epochs, workers=1, seed=42,
+
+@dataclass(frozen=True)
+class Word2VecConfig:
+    """Configuration for Skip-gram Word2Vec averaged document embeddings."""
+
+    vector_size: int = 100
+    window: int = 5
+    min_count: int = 2
+    epochs: int = 20
+    seed: int = 42
+
+
+FeatureConfig: TypeAlias = BowConfig | TfidfConfig | Word2VecConfig
+
+
+@dataclass(frozen=True)
+class FittedFeatures:
+    """Fitted text vectorizer or word embeddings bound to a feature config."""
+
+    kind: FeatureKind
+    config: FeatureConfig
+    encoder: CountVectorizer | TfidfVectorizer | KeyedVectors
+    n_features: int
+
+
+FeatureMatrix: TypeAlias = csr_matrix | NDArray[np.float32]
+
+
+@dataclass(frozen=True)
+class FeatureBatch:
+    """Transformed feature matrix and per-row out-of-vocabulary indicators."""
+
+    matrix: FeatureMatrix
+    unrepresented: tuple[bool, ...]
+
+
+def tokenize(text: str) -> tuple[str, ...]:
+    """Split normalized text into contiguous Unicode alphanumeric tokens."""
+    if not text:
+        return ()
+    return tuple(TOKEN_PATTERN.findall(text))
+
+
+def _validate_ngram_range(ngram_range: tuple[int, int], kind: FeatureKind) -> None:
+    if len(ngram_range) != 2:
+        raise ValueError(f"{kind}: ngram_range must have 2 elements, got {ngram_range!r}")
+    min_n, max_n = ngram_range
+    if min_n < 1 or max_n < min_n:
+        raise ValueError(
+            f"{kind}: invalid ngram_range {ngram_range!r}; expected 1 <= min_n <= max_n"
         )
-        self.vectors_ = model.wv
-        return self
-
-    def transform(self, X):
-        check_is_fitted(self, "vectors_")
-        rows = np.zeros((len(X), self.vector_size * (3 if self.pooling == "stats" else 1)),
-                        dtype=np.float32)
-        for index, text in enumerate(X):
-            words = [word for word in tokenize(text) if word in self.vectors_]
-            if words:
-                vectors = self.vectors_[words]
-                parts = [vectors.mean(axis=0)]
-                if self.pooling == "stats":
-                    parts.extend([vectors.min(axis=0), vectors.max(axis=0)])
-                rows[index] = np.concatenate(parts)
-        return rows
 
 
-class ReviewShape(TransformerMixin, BaseEstimator):
-    """Capture length, punctuation and the structure of contrasting clauses."""
+def _fit_sparse_vectorizer(
+    train_texts: Sequence[str],
+    config: BowConfig | TfidfConfig,
+    kind: FeatureKind,
+) -> FittedFeatures:
+    _validate_ngram_range(config.ngram_range, kind)
+    if config.min_df < 1:
+        raise ValueError(f"{kind}: min_df must be >= 1, got {config.min_df}")
+    if not train_texts:
+        raise ValueError(
+            f"Empty training texts for feature kind {kind!r} with min_df={config.min_df}"
+        )
 
-    CONTRAST = re.compile(r"\b(?:nhưng|tuy_nhiên|tuy nhiên|chỉ có|mỗi tội|mặc_dù)\b")
-    NEGATION = re.compile(r"\b(?:không|chưa|chẳng|chả)\b")
+    if isinstance(config, BowConfig):
+        vectorizer: CountVectorizer | TfidfVectorizer = CountVectorizer(
+            tokenizer=tokenize,
+            token_pattern=None,
+            lowercase=False,
+            ngram_range=config.ngram_range,
+            min_df=config.min_df,
+        )
+    else:
+        vectorizer = TfidfVectorizer(
+            tokenizer=tokenize,
+            token_pattern=None,
+            lowercase=False,
+            ngram_range=config.ngram_range,
+            min_df=config.min_df,
+            smooth_idf=config.smooth_idf,
+            sublinear_tf=config.sublinear_tf,
+        )
 
-    def fit(self, X, y=None):
-        return self
+    try:
+        vectorizer.fit(train_texts)
+    except ValueError as exc:
+        raise ValueError(
+            f"Empty vocabulary for feature kind {kind!r} with min_df={config.min_df}: {exc}"
+        ) from exc
 
-    def transform(self, X):
-        return np.array([
-            np.log1p([len(text), len(tokenize(text)), text.count("."), text.count(","),
-                      text.count("?"), text.count("!"), sum(char.isdigit() for char in text),
-                      len(self.CONTRAST.findall(text)), len(self.NEGATION.findall(text))])
-            for text in X
-        ])
+    vocab_size = len(vectorizer.vocabulary_)
+    if vocab_size == 0:
+        raise ValueError(
+            f"Empty vocabulary for feature kind {kind!r} with min_df={config.min_df}"
+        )
 
-
-def word_tfidf():
-    return TfidfVectorizer(tokenizer=tokenize, token_pattern=None, ngram_range=(1, 2),
-                           min_df=2, sublinear_tf=True, dtype=np.float32)
-
-
-def char_tfidf():
-    return TfidfVectorizer(analyzer="char", ngram_range=(2, 5), min_df=3,
-                           max_features=85000, sublinear_tf=True, dtype=np.float32)
-
-
-def word_char_tfidf():
-    return FeatureUnion([("word", word_tfidf()), ("char", char_tfidf())],
-                        transformer_weights={"char": 0.8})
-
-
-def pooled_word2vec():
-    return make_pipeline(Word2VecFeatures(pooling="stats"), StandardScaler())
-
-
-class ClassLogRatio(TransformerMixin, BaseEstimator):
-    """Weight nonnegative n-grams by the smoothed binary class prevalence ratio."""
-
-    def fit(self, X, y):
-        y = np.asarray(y)
-        positive = X[y == 1].sign()
-        negative = X[y == 0].sign()
-        pos_rate = (np.asarray(positive.sum(axis=0)).ravel() + 1) / (positive.shape[0] + 1)
-        neg_rate = (np.asarray(negative.sum(axis=0)).ravel() + 1) / (negative.shape[0] + 1)
-        self.log_ratio_ = np.log(pos_rate / neg_rate)
-        return self
-
-    def transform(self, X):
-        check_is_fitted(self, "log_ratio_")
-        return X.multiply(self.log_ratio_).tocsr()
-
-
-def class_ratio_svm():
-    return OneVsRestClassifier(make_pipeline(
-        ClassLogRatio(), LinearSVC(C=0.15, class_weight="balanced", tol=1e-3, random_state=42),
-    ))
+    return FittedFeatures(
+        kind=kind,
+        config=config,
+        encoder=vectorizer,
+        n_features=vocab_size,
+    )
 
 
-def hybrid_features():
-    return FeatureUnion([
-        ("word_char", word_char_tfidf()),
-        ("w2v", make_pipeline(Word2VecFeatures(epochs=15), Normalizer())),
-        ("shape", make_pipeline(ReviewShape(), StandardScaler())),
-    ], transformer_weights={"w2v": 0.05, "shape": 0.12})
+def _fit_word2vec(train_texts: Sequence[str], config: Word2VecConfig) -> FittedFeatures:
+    if config.vector_size < 1:
+        raise ValueError(f"word2vec: vector_size must be >= 1, got {config.vector_size}")
+    if config.window < 1:
+        raise ValueError(f"word2vec: window must be >= 1, got {config.window}")
+    if config.min_count < 1:
+        raise ValueError(f"word2vec: min_count must be >= 1, got {config.min_count}")
+    if config.epochs < 1:
+        raise ValueError(f"word2vec: epochs must be >= 1, got {config.epochs}")
+    if not train_texts:
+        raise ValueError(
+            f"Empty training texts for feature kind 'word2vec' with min_count={config.min_count}"
+        )
+
+    tokenized = [list(tokenize(text)) for text in train_texts]
+    model = Word2Vec(
+        vector_size=config.vector_size,
+        window=config.window,
+        min_count=config.min_count,
+        sg=1,
+        workers=1,
+        epochs=config.epochs,
+        seed=config.seed,
+    )
+    model.build_vocab(tokenized)
+    if len(model.wv) == 0:
+        raise ValueError(
+            f"Empty vocabulary for feature kind 'word2vec' with min_count={config.min_count}"
+        )
+    model.train(tokenized, total_examples=model.corpus_count, epochs=config.epochs)
+
+    keyed_vectors: KeyedVectors = model.wv
+    if not np.isfinite(keyed_vectors.vectors).all():
+        raise ValueError("word2vec: trained word vectors contain non-finite values")
+
+    return FittedFeatures(
+        kind="word2vec",
+        config=config,
+        encoder=keyed_vectors,
+        n_features=int(keyed_vectors.vector_size),
+    )
 
 
-class ReviewLogits(TransformerMixin, BaseEstimator):
-    """Extract out-of-fold classifier scores for a review and its halves."""
+def fit_features(train_texts: Sequence[str], config: FeatureConfig) -> FittedFeatures:
+    """Fit a BoW, TF-IDF, or Word2Vec feature extractor on preprocessed train texts."""
+    if isinstance(config, BowConfig):
+        return _fit_sparse_vectorizer(train_texts, config, "bow")
+    if isinstance(config, TfidfConfig):
+        return _fit_sparse_vectorizer(train_texts, config, "tfidf")
+    if isinstance(config, Word2VecConfig):
+        return _fit_word2vec(train_texts, config)
+    raise TypeError(f"Unsupported feature config: {config!r}")
 
-    def __init__(self, include_svm=False):
-        self.include_svm = include_svm
 
-    def fit(self, X, y):
-        self.fit_transform(X, y)
-        return self
+def transform_features(features: FittedFeatures, texts: Sequence[str]) -> FeatureBatch:
+    """Transform preprocessed texts into a sparse or dense feature matrix."""
+    n_rows = len(texts)
+    if features.kind in ("bow", "tfidf"):
+        if not isinstance(features.encoder, (CountVectorizer, TfidfVectorizer)):
+            raise TypeError(
+                f"Expected CountVectorizer or TfidfVectorizer for {features.kind!r}, "
+                f"got {type(features.encoder).__name__}"
+            )
+        if n_rows == 0:
+            dtype = np.float64 if features.kind == "tfidf" else np.int64
+            empty_csr = csr_matrix((0, features.n_features), dtype=dtype)
+            return FeatureBatch(matrix=empty_csr, unrepresented=())
 
-    def fit_transform(self, X, y=None):
-        self.vectorizer_ = word_char_tfidf()
-        # The vocabulary has no label information. Each logit excludes its own label.
-        full = self.vectorizer_.fit_transform(X)
-        start, end = self._halves(X)
-        self.models_ = []
-        self.svm_models_ = []
-        y = np.asarray(y)
-        n_classes = len(np.unique(y))
-        columns_per_model = 3 * (1 if n_classes == 2 else n_classes)
-        scores = np.empty((len(X), columns_per_model * (2 if self.include_svm else 1)))
-        folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
-        for training, holdout in folds.split(full, y):
-            model = LogisticRegression(C=2, max_iter=500, tol=1e-3, random_state=42)
-            model.fit(full[training], y[training])
-            parts = (full[holdout], start[holdout], end[holdout])
-            scores[holdout, :columns_per_model] = self._scores(model, *parts)
-            self.models_.append(model)
-            if self.include_svm:
-                margin_model = class_ratio_svm().fit(full[training], y[training])
-                scores[holdout, columns_per_model:] = self._scores(margin_model, *parts)
-                self.svm_models_.append(margin_model)
-        return np.column_stack([scores, ReviewShape().transform(X)])
+        transformed = features.encoder.transform(texts)
+        matrix = transformed if isinstance(transformed, csr_matrix) else csr_matrix(transformed)
+        if not np.isfinite(matrix.data).all():
+            raise ValueError(f"{features.kind}: feature matrix contains non-finite values")
 
-    def transform(self, X):
-        check_is_fitted(self, "models_")
-        full = self.vectorizer_.transform(X)
-        start, end = self._halves(X)
-        scores = [np.mean([self._scores(model, full, start, end) for model in self.models_], axis=0)]
-        if getattr(self, "svm_models_", []):
-            scores.append(np.mean([self._scores(model, full, start, end) for model in self.svm_models_], axis=0))
-        return np.column_stack([*scores, ReviewShape().transform(X)])
+        indptr = matrix.indptr
+        unrepresented = tuple(bool(indptr[i] == indptr[i + 1]) for i in range(n_rows))
+        return FeatureBatch(matrix=matrix, unrepresented=unrepresented)
 
-    def _halves(self, X):
-        tokens = [tokenize(text) for text in X]
-        start = [" ".join(words[: (len(words) + 1) // 2]) for words in tokens]
-        end = [" ".join(words[len(words) // 2 :]) for words in tokens]
-        return self.vectorizer_.transform(start), self.vectorizer_.transform(end)
+    if features.kind == "word2vec":
+        if not isinstance(features.encoder, KeyedVectors):
+            raise TypeError(
+                f"Expected KeyedVectors for 'word2vec', got {type(features.encoder).__name__}"
+            )
+        kv = features.encoder
+        dense = np.zeros((n_rows, features.n_features), dtype=np.float32)
+        if n_rows == 0:
+            return FeatureBatch(matrix=dense, unrepresented=())
 
-    @staticmethod
-    def _scores(model, full, start, end):
-        return np.column_stack([model.decision_function(part) for part in (full, start, end)])
+        flags: list[bool] = []
+        for idx, text in enumerate(texts):
+            vecs = [kv[token] for token in tokenize(text) if token in kv]
+            if not vecs:
+                flags.append(True)
+                continue
+            mean_vec = np.mean(vecs, axis=0, dtype=np.float32)
+            if not np.isfinite(mean_vec).all():
+                raise ValueError(f"word2vec: non-finite vector computed for row {idx}")
+            dense[idx] = mean_vec
+            flags.append(False)
+
+        return FeatureBatch(matrix=dense, unrepresented=tuple(flags))
+
+    raise ValueError(f"Unsupported feature kind: {features.kind!r}")

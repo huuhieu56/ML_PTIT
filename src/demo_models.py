@@ -1,114 +1,110 @@
-"""Export the top notebook configurations selected using validation scores only."""
-import hashlib
-import json
-import re
-import unicodedata
+"""Model artifact persistence and single-comment inference for the Streamlit demo."""
+
+from __future__ import annotations
+
+import os
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
-import joblib
-import numpy as np
-import pandas as pd
-from sklearn.pipeline import Pipeline
-from threadpoolctl import threadpool_limits
+import joblib  # type: ignore[import-untyped]
+from sklearn.pipeline import Pipeline  # type: ignore[import-untyped]
 
-from src.data_loader import PREPARED_DIR, prepare_vietnamese_dataset
-from src.ml_models import SUPERVISED_FEATURES, TASKS, evaluate, make_classifier, make_vectorizer
+from src.abbreviations import validate_abbreviation_entries
+from src.ml_models import ModelConfig, TrainedModel, predict_texts
+from src.preprocess import normalize_text
+from src.review_types import Sentiment
+from src.text_features import FittedFeatures
 
-ROOT = Path(__file__).resolve().parents[1]
-DEMO_DIR = ROOT / "models" / "demo"
-MAX_DEMO_CONFIGS = 5
-MODEL_NAMES = {
-    "LR": "Logistic Regression",
-    "LR (C=0.1)": "Logistic Regression (C=0.1)",
-    "LR (C=0.5)": "Logistic Regression (C=0.5)",
-    "LR (C=4)": "Logistic Regression (C=4)",
-    "SVM": "Linear SVM",
-    "SVM (C=0.25)": "Linear SVM (C=0.25)",
-}
+ARTIFACT_SCHEMA_VERSION = 1
+_EXPECTED_LABELS: tuple[Sentiment, ...] = ("negative", "positive")
 
 
-def file_hash(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+def save_model(model: TrainedModel, path: Path) -> None:
+    """Atomically serialize a trained sentiment model artifact with schema metadata."""
+    validated_abbr = validate_abbreviation_entries(
+        model.abbreviations,
+        context=model.config.candidate_id,
+    )
+    payload = {
+        "schema_version": ARTIFACT_SCHEMA_VERSION,
+        "labels": _EXPECTED_LABELS,
+        "config": model.config,
+        "features": model.features,
+        "estimator": model.estimator,
+        "abbreviations": validated_abbr,
+    }
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path: Path | None = None
+    try:
+        with NamedTemporaryFile(
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            tmp_path = Path(handle.name)
+        joblib.dump(payload, tmp_path)
+        os.replace(tmp_path, path)
+    except Exception:
+        if tmp_path is not None and tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+        raise
 
 
-def configuration_id(feature, model):
-    name = (feature + "_" + model).lower().replace("đ", "d")
-    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
-    return re.sub(r"[^a-z0-9]+", "_", ascii_name).strip("_")
+def load_model(path: Path) -> TrainedModel:
+    """Load and validate a serialized sentiment model artifact."""
+    if not path.exists():
+        raise FileNotFoundError(f"Model artifact not found: {path}")
+
+    try:
+        payload = joblib.load(path)
+    except Exception as exc:
+        raise ValueError(f"{path}: failed to load model artifact: {exc}") from exc
+
+    if not isinstance(payload, dict):
+        raise ValueError(f"{path}: model artifact must be a dict")
+
+    schema_version = payload.get("schema_version")
+    if type(schema_version) is not int or schema_version != ARTIFACT_SCHEMA_VERSION:
+        raise ValueError(f"{path}: unsupported artifact schema_version: {schema_version!r}")
+
+    labels = payload.get("labels")
+    if tuple(labels) != _EXPECTED_LABELS if isinstance(labels, (list, tuple)) else True:
+        raise ValueError(f"{path}: unexpected label domain {labels!r}")
+
+    config = payload.get("config")
+    if not isinstance(config, ModelConfig):
+        raise ValueError(f"{path}: invalid model config in artifact")
+
+    features = payload.get("features")
+    if not isinstance(features, FittedFeatures):
+        raise ValueError(f"{path}: invalid fitted features in artifact")
+
+    estimator = payload.get("estimator")
+    if not isinstance(estimator, Pipeline):
+        raise ValueError(f"{path}: invalid estimator pipeline in artifact")
+
+    classes = getattr(estimator, "classes_", None)
+    if classes is None or tuple(str(cls) for cls in classes) != _EXPECTED_LABELS:
+        raise ValueError(f"{path}: incompatible estimator classes {classes!r}")
+
+    abbreviations = validate_abbreviation_entries(
+        payload.get("abbreviations"),
+        context=str(path),
+    )
+
+    return TrainedModel(
+        config=config,
+        features=features,
+        estimator=estimator,
+        abbreviations=abbreviations,
+    )
 
 
-def select_configurations(scores):
-    if scores.duplicated(["Feature", "Model", "Task"]).any():
-        raise ValueError("Duplicate notebook validation results")
-    if set(scores.Task) != set(TASKS):
-        raise ValueError("Expected both notebook tasks")
-    ranking = scores.pivot(index=["Feature", "Model"], columns="Task", values="Macro F1")
-    ranking = ranking.dropna(subset=list(TASKS))
-    if ranking.empty:
-        raise ValueError("Expected at least one configuration evaluated on both tasks")
-    ranking["mean_macro_f1"] = ranking[list(TASKS)].mean(axis=1)
-    return ranking.reset_index().sort_values(
-        ["mean_macro_f1", "Feature", "Model"], ascending=[False, True, True]
-    ).head(MAX_DEMO_CONFIGS).reset_index(drop=True)
-
-
-def _fit_split_features(feature, train, holdout, task):
-    vectorizer = make_vectorizer(feature)
-    target = train[task] if feature in SUPERVISED_FEATURES else None
-    X_train = vectorizer.fit_transform(train.clean_text, target)
-    X_holdout = vectorizer.transform(holdout.clean_text)
-    return vectorizer, X_train, X_holdout
-
-
-def export_demo_assets():
-    train, validation, test = prepare_vietnamese_dataset()
-    scores_path = ROOT / "reports" / "notebook" / "validation_scores.csv"
-    scores = pd.read_csv(scores_path)
-    ranking = select_configurations(scores)
-    split_manifest = json.loads((PREPARED_DIR / "split_manifest.json").read_text())
-    refit = pd.concat([train, validation], ignore_index=True)
-    manifest = {"selection": "mean validation Macro-F1 across sentiment and rating (equal task weights)",
-                "refit": "train+validation", "split_manifest": split_manifest,
-                "validation_scores_sha256": file_hash(scores_path), "configurations": []}
-    DEMO_DIR.mkdir(parents=True, exist_ok=True)
-    validation_features, test_features = {}, {}
-    with threadpool_limits(limits=2):
-        for row in ranking.itertuples():
-            feature, model = row.Feature, row.Model
-            config_id = configuration_id(feature, model)
-            entry = {"id": config_id, "feature": feature, "model": model,
-                     "label": f"{feature} + {MODEL_NAMES.get(model, model)}",
-                     "mean_validation_macro_f1": row.mean_macro_f1, "tasks": {}}
-            for task in TASKS:
-                key = (feature, task) if feature in SUPERVISED_FEATURES else feature
-                if key not in validation_features:
-                    validation_features[key] = _fit_split_features(feature, train, validation, task)
-                _, X_train, X_val = validation_features[key]
-                classifier = make_classifier(model, feature).fit(X_train, train[task])
-                val_score = evaluate(validation[task], classifier.predict(X_val), task)
-                expected = scores[(scores.Feature == feature) & (scores.Model == model) & (scores.Task == task)].iloc[0]
-                for metric, column in [("macro_f1", "Macro F1"), ("accuracy", "Accuracy")]:
-                    if not np.isclose(val_score[metric], expected[column], atol=1e-7, rtol=0):
-                        raise ValueError(f"Notebook results do not match current data/config: {feature}, {model}, {task}")
-                if key not in test_features:
-                    test_features[key] = _fit_split_features(feature, refit, test, task)
-                vectorizer, X_refit, X_test = test_features[key]
-                classifier = make_classifier(model, feature).fit(X_refit, refit[task])
-                test_score = evaluate(test[task], classifier.predict(X_test), task)
-                final = Pipeline([("vectorizer", vectorizer), ("classifier", classifier)])
-                path = DEMO_DIR / f"{config_id}_{task}.joblib"
-                joblib.dump(final, path)
-                entry["tasks"][task] = {"validation": val_score, "test": test_score,
-                                         "artifact": path.name, "sha256": file_hash(path)}
-                print(f"Exported {entry['label']} | {task}", flush=True)
-            manifest["configurations"].append(entry)
-    # Publish the manifest only after every artifact has been verified and saved.
-    path = DEMO_DIR / "manifest.json"
-    temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
-    temp.replace(path)
-    return manifest
-
-
-if __name__ == "__main__":
-    export_demo_assets()
+def predict_text(model: TrainedModel, text: str) -> tuple[Sentiment, bool]:
+    """Normalize a single comment and return its predicted sentiment and OOV flag."""
+    normalized = normalize_text(text)
+    if not normalized:
+        raise ValueError("Input text cannot be empty after normalization")
+    return predict_texts(model, [normalized])[0]

@@ -6,14 +6,17 @@
 .cursor/
 .opencode/
 .archify/
+.antigravitycli
 agents/
 skills/
 AGENTS.md
+docs/PROGESS.md
+docs/SPEC.md
 SKILL.md
 skills-lock.json
 
 # Course material (local reference only)
-docs/
+docs/materials/
 
 # Python and test caches
 __pycache__/
@@ -32,3 +35,16 @@ models/
 !.env.example
 .streamlit/secrets.toml
 *.log
+
+# Local tests and static-analysis artifacts
+/test/
+/tests/
+test_*.py
+*_test.py
+*.test.*
+*.spec.*
+__tests__/
+.mypy_cache/
+.ruff_cache/
+/script/verify.sh
+pyproject.toml
