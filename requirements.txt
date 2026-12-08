@@ -1,0 +1,19 @@
+# Core data processing and ML
+numpy==2.2.6
+pandas==2.3.3
+scipy==1.15.3
+scikit-learn==1.7.2
+gensim==4.4.0
+joblib==1.6.0
+
+# Visualization
+matplotlib==3.10.9
+seaborn==0.13.2
+
+# Streamlit demo app
+streamlit==1.65.0
+
+# Notebook kernel and execution
+ipykernel==7.3.0
+nbformat==5.11.1
+nbclient==0.11.0
