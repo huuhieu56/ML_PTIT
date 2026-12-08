@@ -10,11 +10,13 @@
 agents/
 skills/
 AGENTS.md
+docs/PROGESS.md
+docs/SPEC.md
 SKILL.md
 skills-lock.json
 
 # Course material (local reference only)
-docs/
+docs/materials/
 
 # Python and test caches
 __pycache__/

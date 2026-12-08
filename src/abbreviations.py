@@ -119,24 +119,34 @@ def load_abbreviations(path: Path, *, train_manifest_sha256: str) -> dict[str, s
         )
 
     entries_raw = payload.get("entries")
-    if not isinstance(entries_raw, dict):
-        raise ValueError(f"{path}: 'entries' must be a JSON object")
+    return validate_abbreviation_entries(entries_raw, context=str(path))
+
+
+def validate_abbreviation_entries(
+    entries_raw: object,
+    *,
+    context: str = "abbreviations",
+) -> dict[str, str]:
+    """Validate normalized, non-chaining abbreviation entries."""
+    if not isinstance(entries_raw, Mapping):
+        raise ValueError(f"{context}: 'entries' must be a mapping")
 
     validated: dict[str, str] = {}
     for key, value in entries_raw.items():
         if not isinstance(key, str) or not isinstance(value, str):
-            raise ValueError(f"{path}: abbreviation key and value must be strings")
+            raise ValueError(f"{context}: abbreviation key and value must be strings")
         if (
             key != normalize_text(key)
             or TOKEN_PATTERN.fullmatch(key) is None
             or not _is_candidate_token(key)
         ):
             raise ValueError(
-                f"{path}: abbreviation key {key!r} must be a normalized 1-8 char token with a letter"
+                f"{context}: abbreviation key {key!r} must be a normalized 1-8 char token "
+                "with a letter"
             )
         if not value or value != normalize_text(value):
             raise ValueError(
-                f"{path}: expansion for {key!r} must be non-empty and normalized: {value!r}"
+                f"{context}: expansion for {key!r} must be non-empty and normalized: {value!r}"
             )
         validated[key] = value
 
@@ -146,7 +156,7 @@ def load_abbreviations(path: Path, *, train_manifest_sha256: str) -> dict[str, s
         chained = value_tokens & all_keys
         if chained:
             raise ValueError(
-                f"{path}: expansion {value!r} for {key!r} contains dictionary key(s): "
+                f"{context}: expansion {value!r} for {key!r} contains dictionary key(s): "
                 f"{', '.join(sorted(chained))}"
             )
 
