@@ -36,18 +36,38 @@ def expand_abbreviations(text: str, abbreviations: dict[str, str]) -> str:
 
 def predict_with_model(bundle: dict, model_name: str, raw_text: str) -> tuple[str, bool]:
     """Predict sentiment and whether the text produced a zero feature vector."""
-    clean_text = expand_abbreviations(normalize_text(raw_text), bundle["abbreviations"])
-    info = bundle["models"][model_name]
+    from scipy.sparse import csr_matrix, hstack
 
-    if info["kind"] == "w2v":
-        kv = bundle["w2v_kv"]
-        tokens = TOKEN_RE.findall(clean_text)
+    clean_text = expand_abbreviations(normalize_text(raw_text), bundle["abbreviations"])
+    tokens = TOKEN_RE.findall(clean_text)
+    clean_joined = " ".join(tokens)
+    info = bundle["models"][model_name]
+    kind = info["kind"]
+    kv = bundle["w2v_kv"]
+
+    if kind == "sparse":
+        vec = info["vectorizer"].transform([clean_joined])
+        unrepresented = vec.nnz == 0
+    elif kind == "w2v_avg":
         known = [kv[t] for t in tokens if t in kv]
         vec = np.mean(known, axis=0, dtype=np.float32)[None, :] if known else np.zeros((1, kv.vector_size), dtype=np.float32)
         unrepresented = len(known) == 0
-    else:
-        vec = info["vectorizer"].transform([clean_text])
-        unrepresented = vec.nnz == 0
+    elif kind == "w2v_tfidf":
+        idf_map = bundle.get("idf_map", {})
+        pairs = [(kv[t], idf_map[t]) for t in tokens if t in kv and t in idf_map]
+        if pairs:
+            vecs, weights = zip(*pairs)
+            vec = np.average(vecs, axis=0, weights=weights)[None, :].astype(np.float32)
+        else:
+            vec = np.zeros((1, kv.vector_size), dtype=np.float32)
+        unrepresented = len(pairs) == 0
+    else:  # hybrid
+        sp_vec = info["vectorizer"].transform([clean_joined])
+        idf_map = bundle.get("idf_map", {})
+        pairs = [(kv[t], idf_map[t]) for t in tokens if t in kv and t in idf_map]
+        w2v_vec = np.average([p[0] for p in pairs], axis=0, weights=[p[1] for p in pairs])[None, :].astype(np.float32) if pairs else np.zeros((1, kv.vector_size), dtype=np.float32)
+        vec = hstack([sp_vec, csr_matrix(w2v_vec)]).tocsr()
+        unrepresented = (sp_vec.nnz == 0) and (len(pairs) == 0)
 
     pred = str(info["estimator"].predict(vec)[0])
     return pred, unrepresented
