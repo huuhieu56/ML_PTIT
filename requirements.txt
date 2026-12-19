@@ -1,12 +1,15 @@
-# Display saved results and run the optional Streamlit demo.
+# Streamlit. Từng notebook tự cài thư viện trên Google Colab.
 numpy>=2.2,<2.5
 pandas==2.3.3
 scipy>=1.15,<1.18
 scikit-learn==1.8.0
-joblib>=1.5
 matplotlib>=3.10,<3.11
-torch>=2.6,<3
-tokenizers>=0.20.3,<1
-tqdm>=4.66,<5
+torch>=2.6,<2.15
 streamlit>=1.65,<2
-ipykernel>=7
+transformers==4.57.6
+peft==0.18.1
+bitsandbytes==0.51.0
+accelerate>=1.10,<2
+huggingface_hub==0.36.2
+tokenizers==0.22.2
+safetensors>=0.7,<0.9

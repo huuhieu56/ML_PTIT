@@ -51,11 +51,12 @@ __tests__/
 /script/verify.sh
 pyproject.toml
 
-# Local review samples and the archive uploaded to Colab
+# Local source data and Colab exports
 data/amazon/
 data/yelp/
 data/source/
 /reviews_colab.zip
 /ml_*.zip
 /dl_*.zip
+/llm_*.zip
 /qwen_*.zip
