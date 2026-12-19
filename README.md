@@ -1,72 +1,74 @@
-# Phân loại Cảm xúc Nhị phân từ Đánh giá Sản phẩm Tiếng Việt
+# Dự đoán cảm xúc và số sao từ bình luận tiếng Anh
 
-Dự án xây dựng quy trình học máy có giám sát để phân loại cảm xúc nhị phân (**`negative`** / **`positive`**) từ bình luận đánh giá sản phẩm tiếng Việt (không dùng LLM), kèm báo cáo thực nghiệm trong notebook và ứng dụng web demo bằng Streamlit.
+Mở một notebook và cuộn từ trên xuống để trình bày. Các bảng, biểu đồ và kết quả từng bước đã có sẵn. Mỗi notebook chạy độc lập.
 
-## 1. Dữ liệu và bài toán
+| Notebook | Phương pháp | Nội dung chính |
+|---|---|---|
+| [ML.ipynb](ML.ipynb) | Logistic Regression | Từ đơn, bigram, trọng số TF-IDF và đóng góp của từng cụm vào điểm số sao |
+| [DL.ipynb](DL.ipynb) | MLP | Ma trận thưa, tensor, hai tầng ẩn 128 và 64 nút, xác suất từng lớp |
+| [LLM.ipynb](LLM.ipynb) | [Qwen2.5-3B-Instruct](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct) | Token, ID, đệm, cắt câu, vector qua 36 khối, QLoRA và so sánh ba phương pháp |
 
-- **Quy tắc gán nhãn**: Suy ra cố định từ số sao gốc (**1–2 sao → `negative`**, **3–5 sao → `positive`**).
-- **Dữ liệu gốc** (`data/raw/`):
-  - `tgdd_final.csv`: `product_name`, `stars`, `content`
-  - `vietnamese_sentiment_analysis.csv`: `comment`, `label`, `split`
+Đầu vào duy nhất là nội dung bình luận. Mỗi mô hình dự đoán cảm xúc và số sao từ 1 đến 5. Nhãn cảm xúc được quy đổi từ số sao gốc, với 1 hoặc 2 sao là tiêu cực và 3 đến 5 sao là tích cực. Theo quy ước này, một đánh giá 3 sao có lời chê vẫn mang nhãn tích cực.
 
-## 2. Quy trình thực hiện
+## Cách chạy
 
-1. **Khám phá & làm sạch dữ liệu (`src/data_loader.py`, `src/preprocess.py`, `src/data_audit.py`)**:
-   - Chuẩn hóa văn bản (`Unicode NFC`, chữ thường, gộp khoảng trắng; giữ dấu tiếng Việt, số, dấu câu, emoji và từ phủ định).
-   - Loại bỏ dòng thiếu nội dung/sai định dạng, nhóm xung đột cảm xúc và khử trùng lặp giữa hai nguồn.
-2. **Chia tập & xử lý viết tắt (`src/splits.py`, `src/abbreviations.py`)**:
-   - Chia tập phân tầng có tái lập (`SEED=42`): giữ VSA `test` gốc làm `test`, chia VSA `train` (80/20 thành `train`/`validation`) và TGDD (70/15/15 thành `train`/`validation`/`test`), lưu tại `data/prepared/split_manifest.json`.
-   - Rà soát ứng viên từ viết tắt chỉ trên `train` và lưu từ điển đã duyệt tại `data/prepared/abbreviations.json`.
-3. **Biểu diễn đặc trưng & chọn mô hình (`src/text_features.py`, `src/ml_models.py`)**:
-   - Học bộ trích xuất đặc trưng chỉ trên `train`, lần lượt đối chiếu `BoW`, `TF-IDF` và `Word2Vec` với `LogisticRegression`, `LinearSVC`, `RandomForest` trên `validation` theo **macro-F1**.
-   - Cấu hình được chọn: `TF-IDF` (`ngram_range=(1, 2)`, `min_df=2`, `smooth_idf=True`, `sublinear_tf=True`) kết hợp `LinearSVC(C=1.0)`.
-4. **Đánh giá, phân tích lỗi & xuất mô hình (`src/evaluation.py`, `src/error_analysis.py`, `src/demo_models.py`)**:
-   - Đánh giá một lần trên tập `test` (`3.589` mẫu): **Accuracy = 0.8576**, **Macro-F1 = 0.8080**.
-   - Phân tích lỗi theo nguồn và số sao gốc (tỷ lệ nhầm tập trung ở nhóm 2–3 sao sát ngưỡng).
-   - Xuất mô hình hoàn chỉnh tại `models/sentiment.joblib` để dùng cho demo Streamlit.
+**Khi thuyết trình**, chỉ cần mở tệp `.ipynb`. Cả ba notebook đã lưu sẵn kết quả cho dòng 164 của Yelp. Bình luận này khen đồ ăn ở đầu câu rồi phàn nàn ở cuối. Bảng cuối trong LLM đối chiếu cả ba dự đoán trên câu này.
 
-## 3. Cấu trúc chính
+**Run all sẽ huấn luyện trên Google Colab.** Mỗi notebook có một luồng từ bình luận gốc đến dự đoán. Các bảng đối chiếu cuối bài dùng kết quả của lần huấn luyện gốc.
 
-- `data/raw/`: Dữ liệu CSV gốc.
-- `data/prepared/`: `split_manifest.json` và `abbreviations.json`.
-- `src/`: Các mô-đun xử lý dữ liệu, trích xuất đặc trưng, huấn luyện, đánh giá, phân tích lỗi và nạp/xuất mô hình.
-- `report.ipynb`: Notebook báo cáo toàn bộ quy trình từ EDA đến xuất mô hình.
-- `app.py`: Ứng dụng demo dự đoán cảm xúc bằng Streamlit.
-- `models/sentiment.joblib`: Artifact mô hình được tạo sau khi chạy `report.ipynb`.
-- `requirements.txt`: Danh sách thư viện Python cần thiết.
+1. Tải một notebook lên [Google Colab](https://colab.research.google.com/). Chọn GPU T4 cho LLM. ML và DL chạy được trên CPU của Colab.
+2. Ở ô đầu, chọn `source = 'yelp'` hoặc `source = 'amazon'` và đặt `row` từ 0 đến 3561. Thử dòng 3530 trên Amazon để xem văn bản thay đổi sau khi làm sạch. Chạy tất cả các ô và chọn `reviews_colab.zip` khi được hỏi.
+3. Tải tệp ZIP từ bảng **Files** trước khi kết thúc phiên. Với Yelp, ba notebook lần lượt tạo `ml_yelp.zip`, `dl_yelp.zip` và `qwen_yelp.zip`. Trọng số nằm trong `models/`, bảng kết quả mới nằm trong `runs/`. Các bảng gốc trong `out/` được giữ nguyên.
 
-## 4. Cài đặt môi trường
+## Kết quả test
 
-Yêu cầu **Python 3.10** (khuyến nghị dùng Conda):
+**Qwen 3B đạt 64,55% Macro F1 số sao trên Yelp**, cao hơn MLP 7,39 điểm phần trăm. Mỗi dòng dưới đây được chấm trên toàn bộ 3.562 câu test của nguồn tương ứng.
 
-```bash
-conda create -n ml-ptit python=3.10 -y
-conda activate ml-ptit
-pip install -r requirements.txt
-```
+| Nguồn | Mô hình | Macro F1 cảm xúc | Macro F1 sao | Accuracy sao | MAE |
+|---|---|---:|---:|---:|---:|
+| Yelp | Logistic Regression | 87,99% | 56,25% | 56,34% | 0,541 |
+| Yelp | MLP | 86,34% | 57,17% | 57,83% | 0,517 |
+| Yelp | Qwen 3B | **90,13%** | **64,55%** | 64,57% | 0,387 |
+| Amazon | Logistic Regression | 86,62% | 45,99% | 68,08% | 0,523 |
+| Amazon | MLP | 84,68% | 45,43% | 66,34% | 0,538 |
+| Amazon | Qwen 3B | **89,23%** | **53,14%** | 72,80% | 0,378 |
 
-## 5. Hướng dẫn chạy Notebook
+Trên Amazon, Qwen dự đoán đúng 1.622 trong 1.832 câu 5 sao nhưng chỉ đúng 31 trong 235 câu 2 sao. Macro F1 tính đều các lớp nên cho thấy hạn chế này rõ hơn Accuracy. MAE là độ lệch trung bình theo sao, càng nhỏ càng tốt.
 
-Chạy từ thư mục gốc của dự án sau khi kích hoạt môi trường `ml-ptit` (khuyến nghị đặt `PYTHONHASHSEED=42` để tái lập kết quả Word2Vec):
+Mỗi notebook tính điểm từ dự đoán của mô hình vừa huấn luyện. [Bảng điểm gốc](out/scores.csv) và [từng dự đoán gốc](out/predictions.csv) được giữ riêng để so sánh. Huấn luyện lại trên phần cứng khác có thể làm điểm thay đổi nhẹ. Trong [LLM.ipynb](LLM.ipynb), Qwen đạt 64,06% Macro F1 số sao trên 3.247 câu Yelp không khớp mẫu dò các cụm như “five stars”.
 
-- **Cách 1 - Chạy trên IDE (VS Code / Cursor / Jupyter)**:
-  1. Mở tệp `report.ipynb`.
-  2. Chọn Python kernel thuộc môi trường `ml-ptit`.
-  3. Nhấn **Run All** để chạy toàn bộ notebook và xuất `models/sentiment.joblib`.
+## Dữ liệu
 
-- **Cách 2 - Chạy trực tiếp từ terminal**:
-  ```bash
-  PYTHONHASHSEED=42 python -c "import nbformat; from nbclient import NotebookClient; nb = nbformat.read('report.ipynb', as_version=4); NotebookClient(nb).execute(); nbformat.write(nb, 'report.ipynb')"
-  ```
-  *(Nếu muốn mở giao diện Jupyter trên trình duyệt, cài thêm `pip install notebook` rồi chạy `PYTHONHASHSEED=42 jupyter notebook report.ipynb`.)*
+| Bộ dữ liệu | Đầu vào | Nhãn số sao | Tỷ lệ 5 sao trong train |
+|---|---|---|---:|
+| [Amazon Cell Phones Reviews](https://www.kaggle.com/datasets/grikomsn/amazon-cell-phones-reviews) | Nội dung đánh giá điện thoại trong cột `body` | `rating` | 51,4% |
+| [Yelp Review Full](https://huggingface.co/datasets/Yelp/yelp_review_full) | Đánh giá cơ sở kinh doanh trong cột `text` | `label + 1` | 19,9% |
 
-## 6. Hướng dẫn chạy Demo Streamlit
+[Dữ liệu đầu vào](data/raw_reviews.csv.gz) chứa 67.986 dòng Amazon và mẫu 40.000 dòng train, 12.000 dòng test từ Yelp. Yelp được lấy mẫu ngẫu nhiên theo vị trí với seed 42. Hai cột `raw_text` và `label` giữ văn bản và nhãn gốc. Các cột `origin` và `row_id` xác định dòng nguồn. Sau khi bỏ trùng, `english` cho biết dòng nào được giữ qua bước lọc tiếng Anh. Hai cột `split` và `position` ghi lại tập và thứ tự của dòng.
 
-Đảm bảo tệp `models/sentiment.joblib` đã được tạo (bằng cách chạy `report.ipynb`), sau đó khởi chạy từ thư mục gốc:
+Mỗi nguồn dùng 12.468 mẫu train, 2.894 validation và 3.562 test. [ML.ipynb](ML.ipynb) nhận diện tiếng Anh, chia phân tầng với seed 42 và lọc câu gần trùng. Yelp giữ ranh giới train và test gốc. DL và LLM dùng cột `english`, `split` và `position` để lấy cùng các dòng theo cùng thứ tự.
+
+ML và DL dùng chung [30.000 đặc trưng TF-IDF cho từng nguồn](data/vocabulary.csv) đã chọn từ train. Cố định danh sách này để các cụm bằng tần suất ở ngưỡng cắt luôn được chọn giống nhau. Mỗi lần huấn luyện đều tính IDF trên train. MLP chọn epoch theo Macro F1 validation của từng bài toán.
+
+**Built with Qwen**. Qwen cập nhật LoRA ở bốn khối cuối và lớp phân loại chung trong hai epoch. Cả hai đầu ra dùng epoch có Macro F1 số sao tốt nhất trên validation. Lần huấn luyện gốc chạy trực tiếp trên Google Colab T4, không gọi API LLM. Xem [lịch sử học](out/history.csv), [epoch đã chọn](out/selection.csv) và [dự đoán validation](out/validation.csv).
+
+Khi chạy, ML và DL tính TF-IDF trên văn bản đã làm sạch. LLM tách token và tính vector của dòng được chọn bằng Qwen. [Tokenizer](data/qwen/tokenizer.json.gz) đi kèm [giấy phép](data/qwen/LICENSE.txt) và [thông báo nguồn](data/qwen/Notice.txt).
+
+### Khi chỉ có bản Git
+
+Nếu thiếu gói tải lên Colab, tạo lại từ thư mục dự án.
 
 ```bash
-conda activate ml-ptit
-streamlit run app.py
+python -m zipfile -c reviews_colab.zip data out
 ```
 
-Mở đường dẫn hiển thị trên terminal (mặc định `http://localhost:8501`), nhập nội dung đánh giá sản phẩm và nhấn **Dự đoán**.
+## Demo trên máy cá nhân
+
+Dùng Python 3.11 đến 3.13 và chạy hai lệnh sau từ thư mục dự án.
+
+```bash
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+Demo hiển thị dự đoán test đã lưu của cả ba mô hình. Tab thử câu mới dùng ML và MLP trên CPU. Trọng số trong `models/amazon/` và `models/yelp/` được lưu riêng khỏi Git. Nếu cần bổ sung trọng số, giải nén hai tệp ZIP của ML và DL cho cùng nguồn vào thư mục dự án.
