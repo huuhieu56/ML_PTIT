@@ -28,6 +28,7 @@ venv/
 
 # Reproducible trained artifacts; export locally before starting the demo
 models/
+/runs/
 
 # Local configuration and temporary files
 .env
@@ -49,3 +50,13 @@ __tests__/
 .ruff_cache/
 /script/verify.sh
 pyproject.toml
+
+# Local source data and Colab exports
+data/amazon/
+data/yelp/
+data/source/
+/reviews_colab.zip
+/ml_*.zip
+/dl_*.zip
+/llm_*.zip
+/qwen_*.zip
