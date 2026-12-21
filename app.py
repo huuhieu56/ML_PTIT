@@ -1,6 +1,5 @@
-"""Dự đoán số sao và xem kết quả đã lưu từ ba notebook Colab."""
+"""Phân loại cảm xúc của văn bản tiếng Anh."""
 
-import gc
 import json
 import re
 import unicodedata
@@ -9,33 +8,55 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import streamlit as st
-from scipy.special import softmax
+from scipy.sparse import csr_matrix, hstack
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics import confusion_matrix
 
 ROOT = Path(__file__).resolve().parent
-NAMES = {"ml": "Logistic Regression", "dl": "Word2Vec + MLP", "llm": "Qwen3-4B"}
-SENTIMENT = ["Tiêu cực", "Tích cực"]
+SENTIMENT = ["Tiêu cực", "Trung tính", "Tích cực"]
+OUT = ROOT / "out" / "sp1786"
+MODELS = ROOT / "models" / "sp1786"
+NAMES = {"ml": "ML", "dl": "TextCNN", "llm": "Qwen3-4B"}
+ML_HISTORY = OUT / "ml" / "validation.csv"
+if ML_HISTORY.is_file():
+    NAMES["ml"] = pd.read_csv(ML_HISTORY, nrows=1).iloc[0].get("model", "ML")
 CHECKPOINT = "unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit"
 
 
 def clean(text):
-    text = unicodedata.normalize("NFKC", text).replace(r"\n", " ")
+    text = unicodedata.normalize("NFKC", text).replace("`", "'").replace("’", "'")
     return re.sub(r"\s+", " ", text).strip()
 
 
 @st.cache_resource
 def load_ml(path, modified):
-    with np.load(path, allow_pickle=False) as saved:
-        vectorizer = TfidfVectorizer(
-            vocabulary=saved["vocabulary"].tolist(),
-            token_pattern=saved["pattern"].item(),
+    import skops.io as sio
+    from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
+
+    with np.load(path.with_name("tfidf.npz"), allow_pickle=False) as data:
+        words = TfidfVectorizer(
+            vocabulary=data["vocabulary"].tolist(),
+            token_pattern=data["pattern"].item(),
             ngram_range=(1, 2),
             sublinear_tf=True,
             dtype=np.float32,
         )
-        vectorizer.idf_ = saved["idf"]
-        return vectorizer, saved["weights"], saved["bias"]
+        words.idf_ = data["idf"]
+        chars = TfidfVectorizer(
+            vocabulary=data["char_vocabulary"].tolist(),
+            analyzer="char_wb",
+            ngram_range=(3, 5),
+            sublinear_tf=True,
+            dtype=np.float32,
+        )
+        chars.idf_ = data["char_idf"]
+
+    calibrated_svm_types = [
+        "sklearn.calibration._CalibratedClassifier",
+        "sklearn.calibration._SigmoidCalibration",
+    ]
+    model = sio.load(path, trusted=calibrated_svm_types)
+    return words, chars, SentimentIntensityAnalyzer(), model
 
 
 @st.cache_resource
@@ -43,26 +64,36 @@ def load_dl(path, modified):
     import torch
     from torch import nn
 
-    vocab = json.loads(path.with_name("vocab.json").read_text(encoding="utf-8"))
+    spec = json.loads(path.with_name("tokens.json").read_text(encoding="utf-8"))
     state = torch.load(path, map_location="cpu", weights_only=True)
-    net = nn.Sequential(
-        nn.EmbeddingBag.from_pretrained(state["0.weight"], mode="mean", padding_idx=0),
-        nn.Dropout(0.15),
-        nn.Linear(100, 128),
-        nn.LayerNorm(128),
-        nn.GELU(),
-        nn.Dropout(0.35),
-        nn.Linear(128, 64),
-        nn.LayerNorm(64),
-        nn.GELU(),
-        nn.Dropout(0.20),
-        nn.Linear(64, 5),
+    net = nn.ModuleDict(
+        {
+            "embed": nn.Embedding.from_pretrained(state["embed.weight"], padding_idx=0),
+            "filters": nn.ModuleList(
+                [nn.Conv1d(100, 100, width) for width in (3, 4, 5)]
+            ),
+            "head": nn.Sequential(nn.Dropout(0.5), nn.Linear(300, 3)),
+        }
     )
     net.load_state_dict(state)
-    return vocab, net.eval()
+    return spec, net.eval()
 
 
-@st.cache_resource(max_entries=1, show_spinner="Đang nạp Qwen3 và adapter 5 sao…")
+def encode_dl(text, spec):
+    import emoji
+
+    text = re.sub(r"https?://\S+|www\.\S+", " <url> ", text.lower())
+    text = re.sub(r"@\w+", " <user> ", text)
+    for group in ["faces", "rules"]:
+        for expr, tag in spec[group].items():
+            text = re.sub(expr, tag, text)
+    text = emoji.demojize(text, delimiters=(" ", " ")).replace("_", " ").lower()
+    tokens = re.findall(spec["pattern"], text)[: spec["max_len"]]
+    ids = [spec["ids"].get(w, 1) for w in tokens]
+    return ids + [0] * (spec["max_len"] - len(ids))
+
+
+@st.cache_resource(max_entries=1, show_spinner="Đang nạp Qwen3 và adapter cảm xúc…")
 def load_llm(path, modified):
     import torch
     from huggingface_hub import hf_hub_download
@@ -73,22 +104,21 @@ def load_llm(path, modified):
         AutoTokenizer,
     )
 
-    # Giải phóng các tham chiếu vòng của mô hình trước khi đổi bộ dữ liệu.
-    gc.collect()
-    torch.cuda.empty_cache()
     folder = path.parent
     spec = json.loads((folder / "review.json").read_text())
     if spec["checkpoint"] != CHECKPOINT:
         raise ValueError("Adapter không khớp với Qwen3-4B-Instruct-2507.")
     revision = spec["revision"]
     tokenizer = AutoTokenizer.from_pretrained(folder, local_files_only=True)
-    config = AutoConfig.from_pretrained(CHECKPOINT, revision=revision, num_labels=5)
+    config = AutoConfig.from_pretrained(
+        CHECKPOINT, revision=revision, num_labels=len(SENTIMENT)
+    )
     weights = hf_hub_download(CHECKPOINT, "model.safetensors", revision=revision)
     # inputs_embeds nhận vector gốc trực tiếp. Bảng nhúng nội bộ chỉ giữ một hàng trống.
     config.vocab_size = 1
     config.pad_token_id = None
     config.use_cache = False
-    # Giữ lớp 5 sao ở FP16 khi nạp checkpoint Dynamic 4-bit.
+    # Giữ lớp phân loại ở FP16 khi nạp checkpoint Dynamic 4-bit.
     config.quantization_config["llm_int8_skip_modules"].append("score")
     config.quantization_config["bnb_4bit_compute_dtype"] = "float16"
     base = AutoModelForSequenceClassification.from_pretrained(
@@ -106,26 +136,30 @@ def load_llm(path, modified):
 
 def predict(method, folder, text):
     if method == "ml":
-        path = folder / "rating.npz"
-        vec, weights, bias = load_ml(path, path.stat().st_mtime_ns)
-        x = vec.transform([text])
-        if x.nnz == 0:
-            st.warning(
-                "Logistic Regression không nhận ra từ nào. Dự đoán chỉ dựa trên hệ số chặn."
-            )
-        return softmax((x @ weights.T + bias)[0])
+        path = folder / "classifier.skops"
+        words, chars, vader, model = load_ml(path, path.stat().st_mtime_ns)
+        scores = pd.DataFrame([vader.polarity_scores(text)], dtype=np.float32)
+        x = hstack(
+            [
+                words.transform([text]),
+                chars.transform([text]),
+                csr_matrix(scores.values),
+            ],
+            format="csr",
+        )
+        return model.predict_proba(x)[0]
 
     import torch
 
     if method == "dl":
-        path = folder / "word2vec_mlp.pt"
-        vocab, net = load_dl(path, path.stat().st_mtime_ns)
-        words = re.findall(vocab["pattern"], text.lower())
-        ids = [vocab["ids"].get(word, 0) for word in words]
-        if not any(ids):
-            st.warning("Word2Vec không nhận ra từ nào. MLP nhận vector toàn số 0.")
+        path = folder / "textcnn.pt"
+        spec, net = load_dl(path, path.stat().st_mtime_ns)
+        ids = torch.tensor([encode_dl(text, spec)])
         with torch.inference_mode():
-            return net(torch.tensor([ids])).softmax(1)[0].numpy()
+            emb = net["embed"](ids).transpose(1, 2)
+            pooled = [conv(emb).relu().amax(2) for conv in net["filters"]]
+            logits = net["head"](torch.cat(pooled, dim=1))
+            return logits.softmax(1)[0].numpy()
 
     path = folder / "adapter_model.safetensors"
     if not path.exists():
@@ -156,16 +190,13 @@ def load_results(path, modified):
     return pd.read_csv(path, keep_default_na=False)
 
 
-def show_training(path):
+def show_training(path, method):
     history = load_results(path, path.stat().st_mtime_ns).set_index("epoch")
-    if "val_loss" not in history:  # Các gói cũ chỉ lưu Macro F1.
-        return
-
-    with st.expander("Quá trình huấn luyện Qwen3-4B"):
-        best = history["macro_f1_rating"].idxmax()
+    with st.expander(f"Quá trình huấn luyện {NAMES[method]}"):
+        best = history["macro_f1"].idxmax()
         st.caption(
             f"Đã chạy {len(history)} epoch. Chọn epoch {best} với Macro F1 "
-            f"validation cao nhất là {history.at[best, 'macro_f1_rating']:.2%}."
+            f"validation cao nhất là {history.at[best, 'macro_f1']:.2%}."
         )
         loss = history[["train_loss", "val_loss"]]
         accuracy = history[["train_accuracy", "val_accuracy"]] * 100
@@ -177,7 +208,7 @@ def show_training(path):
             accuracy, x_label="Epoch", y_label="Accuracy (%)", color=colors
         )
 
-        table = history.rename(columns={"macro_f1_rating": "val_macro_f1"})
+        table = history.rename(columns={"macro_f1": "val_macro_f1"})
         table.columns = table.columns.str.replace("_", " ").str.title()
         percentages = {
             "Train Accuracy": "{:.2%}",
@@ -187,95 +218,87 @@ def show_training(path):
         st.table(table.style.format(percentages, precision=4))
 
 
-def show_results(source):
+def show_results():
     frames, rows = {}, []
     for method, name in NAMES.items():
-        out = ROOT / "out" / source / method
-        path = out / "predictions.csv.gz"
-        if not path.exists() or not (out / "scores.json").exists():
-            st.info(
-                f"{name} chưa có kết quả. Giải nén {method}_{source}.zip vào thư mục dự án."
-            )
+        folder = OUT / method
+        path = folder / "predictions.csv.gz"
+        if not path.is_file() or not (folder / "scores.json").is_file():
             continue
         frame = load_results(path, path.stat().st_mtime_ns)
-        keys = ["position", "row_id", "content", "rating"]
+        keys = ["id", "content", "label"]
         if frames and not frame[keys].equals(next(iter(frames.values()))[keys]):
             st.error(f"{name} dùng tập test khác. Hãy kiểm tra lại gói kết quả.")
             continue
         frames[method] = frame
-        score = json.loads((out / "scores.json").read_text())
+        score = json.loads((folder / "scores.json").read_text())
         rows.append(
             {
                 "Mô hình": name,
-                "Macro F1 sao": score["macro_f1_rating"],
-                "Macro F1 cảm xúc": score["macro_f1_sentiment"],
-                "Accuracy sao": score["accuracy_rating"],
-                "Accuracy cảm xúc": score["accuracy_sentiment"],
-                "MAE": score["mae"],
+                "Macro F1": score["macro_f1"],
+                "Accuracy": score["accuracy"],
             }
         )
+
     if not frames:
+        st.info("Giải nén gói kết quả tải từ Colab vào thư mục chứa app.py.")
         return
 
-    summary = pd.DataFrame(rows).set_index("Mô hình")
     st.caption(
-        f"{len(next(iter(frames.values()))):,} bình luận test · MAE là độ lệch trung bình theo sao."
+        f"{len(next(iter(frames.values()))):,} câu test · Macro F1 tính trung bình đều ba lớp."
     )
-    st.dataframe(summary.style.format("{:.2%}").format("{:.3f}", subset=["MAE"]))
-    history = ROOT / "out" / source / "llm" / "validation.csv"
-    if "llm" in frames and history.is_file():
-        show_training(history)
+    st.dataframe(pd.DataFrame(rows).set_index("Mô hình").style.format("{:.2%}"))
+    for method in frames:
+        history = OUT / method / "validation.csv"
+        if not history.is_file():
+            continue
+        if method == "ml":
+            candidates = load_results(history, history.stat().st_mtime_ns)
+            with st.expander("Chọn mô hình ML trên validation"):
+                candidates.columns = ["Mô hình", "Accuracy", "Macro F1"]
+                st.table(candidates.set_index("Mô hình").style.format("{:.2%}"))
+        else:
+            show_training(history, method)
+
     st.subheader("Phân tích lỗi")
     method = st.radio("Mô hình", list(frames), format_func=NAMES.get, horizontal=True)
     frame = frames[method]
-    left, right = st.columns([3, 2])
-    for col, field, labels, color in [
-        (left, "rating", [1, 2, 3, 4, 5], "Blues"),
-        (right, "sentiment", SENTIMENT, "Greens"),
-    ]:
-        matrix = confusion_matrix(frame[field], frame["pred_" + field])
-        table = pd.DataFrame(matrix, index=labels, columns=labels)
-        table.index.name = "Thực tế"
-        col.caption("Số sao dự đoán" if field == "rating" else "Cảm xúc dự đoán")
-        col.dataframe(table.style.background_gradient(cmap=color, axis=None))
-    wrong = frame[frame.error > 0]
-    st.caption(f"{len(wrong):,} câu sai số sao. Hàng là nhãn thật, cột là dự đoán.")
-    st.dataframe(
-        wrong[["position", "content", "rating", "pred_rating", "error"]].rename(
-            columns={
-                "position": "Dòng",
-                "content": "Bình luận",
-                "rating": "Thật",
-                "pred_rating": "Đoán",
-                "error": "Lệch",
-            }
-        ),
-        hide_index=True,
-        height=205,
-    )
-    st.subheader("Đối chiếu cùng một bình luận")
-    pos = st.number_input("Dòng test", min_value=0, max_value=len(frame) - 1, value=164)
-    row = frame.iloc[pos]
-    st.text(row.content)
-    st.caption(f"Thực tế {row.rating} sao · {SENTIMENT[row.sentiment]}")
-    st.dataframe(
-        pd.DataFrame(
-            [
-                {
-                    "Mô hình": NAMES[key],
-                    "Số sao": df.at[pos, "pred_rating"],
-                    "Cảm xúc": SENTIMENT[df.at[pos, "pred_sentiment"]],
-                }
-                for key, df in frames.items()
-            ]
-        ),
-        hide_index=True,
-    )
+    matrix = confusion_matrix(frame["label"], frame["prediction"], labels=[0, 1, 2])
+    table = pd.DataFrame(matrix, index=SENTIMENT, columns=SENTIMENT)
+    table.index.name = "Thực tế"
+    wrong = frame[frame.label != frame.prediction]
+    st.caption(f"{len(wrong):,} câu sai. Hàng là nhãn thật, cột là dự đoán.")
+    st.dataframe(table.style.background_gradient(cmap="Blues", axis=None))
+
+    errors = wrong[["content", "label", "prediction"]].copy()
+    labels = dict(enumerate(SENTIMENT))
+    errors["label"] = errors["label"].map(labels)
+    errors["prediction"] = errors["prediction"].map(labels)
+    errors.columns = ["Văn bản", "Thực tế", "Dự đoán"]
+    errors.index.name = "Dòng"
+    st.dataframe(errors, height=205)
+
+    st.subheader("Đối chiếu cùng một câu")
+    pos = st.number_input("Dòng test", min_value=0, max_value=len(frame) - 1, value=2)
+    st.text(frame.at[pos, "content"])
+    st.caption(f"Thực tế · {SENTIMENT[frame.at[pos, 'label']]}")
+    comparison = [
+        {"Mô hình": NAMES[key], "Cảm xúc": SENTIMENT[df.at[pos, "prediction"]]}
+        for key, df in frames.items()
+    ]
+    st.dataframe(pd.DataFrame(comparison), hide_index=True)
 
 
-def show_demo(source):
+def show_demo():
+    available = [key for key in NAMES if (MODELS / key).is_dir()]
+    if not available:
+        st.info("Giải nén các gói trọng số từ Colab vào thư mục chứa app.py.")
+        return
     methods = st.multiselect(
-        "Mô hình dự đoán", list(NAMES), default=["ml", "dl"], format_func=NAMES.get
+        "Mô hình dự đoán",
+        available,
+        default=[key for key in available if key != "llm"],
+        format_func=NAMES.get,
     )
     if "llm" in methods:
         st.caption(
@@ -294,21 +317,19 @@ def show_demo(source):
     rows = []
     for key in methods:
         try:
-            proba = predict(key, ROOT / "models" / source / key, text)
+            proba = predict(key, MODELS / key, text)
             if not np.isfinite(proba).all():
                 raise ValueError("Mô hình trả về xác suất không hợp lệ.")
-            stars = int(proba.argmax()) + 1
             rows.append(
                 {
                     "Mô hình": NAMES[key],
-                    "Số sao": stars,
-                    "Cảm xúc": SENTIMENT[int(stars >= 3)],
-                    **{f"{i} ★": f"{p:.1%}" for i, p in enumerate(proba, 1)},
+                    "Cảm xúc": SENTIMENT[proba.argmax()],
+                    **{label: f"{p:.1%}" for label, p in zip(SENTIMENT, proba)},
                 }
             )
         except FileNotFoundError:
             st.warning(
-                f"{NAMES[key]} thiếu trọng số. Giải nén {key}_{source}.zip cùng thư mục với app.py."
+                f"{NAMES[key]} thiếu trọng số. Giải nén {key}_sp1786.zip cùng thư mục với app.py."
             )
         except (ImportError, OSError, RuntimeError, ValueError) as exc:
             st.warning(f"{NAMES[key]} · {exc}")
@@ -317,14 +338,11 @@ def show_demo(source):
 
 
 if __name__ == "__main__":
-    st.set_page_config(page_title="Cảm xúc và số sao", layout="wide")
-    st.title("Dự đoán số sao từ bình luận tiếng Anh")
-    st.caption("1 và 2 sao là tiêu cực. Từ 3 đến 5 sao là tích cực.")
-    source = st.radio(
-        "Nguồn đánh giá", ["Yelp", "Amazon"], horizontal=True, on_change=load_llm.clear
-    ).lower()
+    st.set_page_config(page_title="Phân tích cảm xúc", layout="wide")
+    st.title("Phân tích cảm xúc tiếng Anh")
+    st.caption("Sp1786 · Tiêu cực, trung tính và tích cực")
     test_tab, demo_tab = st.tabs(["Kết quả test", "Thử bình luận mới"])
     with test_tab:
-        show_results(source)
+        show_results()
     with demo_tab:
-        show_demo(source)
+        show_demo()

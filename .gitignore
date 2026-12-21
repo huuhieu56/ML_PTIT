@@ -26,8 +26,10 @@ __pycache__/
 .venv/
 venv/
 
-# Reproducible trained artifacts; export locally before starting the demo
-models/
+# Keep the trained Sp1786 models available to Streamlit after cloning.
+/models/*
+!/models/sp1786/
+/models/sp1786/llm/README.md
 /runs/
 
 # Local configuration and temporary files

@@ -1,0 +1,13 @@
+{
+  "checkpoint": "unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit",
+  "revision": "7744afa8566e264af1a92a806d8d9aae00cc7c78",
+  "max_len": 224,
+  "prefix": "<|im_start|>user\n",
+  "suffix": "\nIs the sentiment negative, neutral or positive?<|im_end|>\n<|im_start|>assistant\n",
+  "labels": [
+    "negative",
+    "neutral",
+    "positive"
+  ],
+  "epoch": 4
+}
