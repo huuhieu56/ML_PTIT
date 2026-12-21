@@ -1,79 +1,74 @@
-# Dự đoán số sao từ bình luận tiếng Anh
+# Phân tích cảm xúc tiếng Anh
 
-Mỗi mô hình học một bài toán 5 lớp. Từ số sao dự đoán, **1 và 2 sao là tiêu cực, 3 đến 5 sao là tích cực**. Đây là quy ước của bài, nên câu 3 sao có lời chê vẫn được tính là tích cực.
+Ba notebook dùng [Sp1786/multiclass-sentiment-analysis-dataset](https://huggingface.co/datasets/Sp1786/multiclass-sentiment-analysis-dataset/tree/a7ede749d4b3e7ef516603cad80bd6b39b0a1fca). Đầu vào là văn bản. Mô hình dự đoán trực tiếp một trong ba nhãn gốc.
 
-| Notebook | Đầu vào và mô hình | Phiên Google Colab |
-|---|---|---|
-| [ML.ipynb](ML.ipynb) | Từ đơn và bigram, TF-IDF, Logistic Regression | CPU |
-| [DL.ipynb](DL.ipynb) | Word2Vec 100 chiều, trung bình vector từ, MLP có dropout | CPU |
-| [LLM.ipynb](LLM.ipynb) | Qwen3-4B-Instruct-2507, Unsloth Dynamic 4-bit, QLoRA | Tesla T4 |
+## Chạy Streamlit trên máy mới
 
-## Chạy lại trên Colab
-
-1. Tải một notebook lên [Google Colab](https://colab.research.google.com/). Với Qwen, chọn **Runtime → Change runtime type → T4 GPU**. Nếu chưa được cấp T4, notebook dừng trước khi tải mô hình.
-2. Trong mục **Chọn nguồn dữ liệu và dòng minh họa**, giữ `source = 'yelp'` hoặc đổi thành `'amazon'`. Chọn **Runtime → Run all**. Ô đầu tiên cài thư viện. Notebook tự tải [dữ liệu cố định](data/raw_reviews.csv.gz) từ GitHub. Qwen tự tải [trọng số 4-bit](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit) từ Hugging Face. Không cần khóa API hay tải lên gói dữ liệu.
-3. Ô cuối tải ZIP chứa kết quả và trọng số. Nếu trình duyệt chặn tải xuống, lấy tệp trong **Files** của Colab trước khi ngắt phiên. Giải nén vào thư mục chứa `app.py`. Ví dụ với Yelp, dùng `ml_yelp.zip`, `dl_yelp.zip` và `llm_yelp.zip`. Gói mới thay kết quả của đúng mô hình và nguồn tương ứng.
-
-Khi thuyết trình, mở các notebook đã lưu kết quả và theo dõi dòng `row = 164` của Yelp từ văn bản gốc đến dự đoán. Dòng này khen món ăn lúc đầu và phàn nàn ở cuối. Thử `row = 3530` trên Amazon để xem bước làm sạch văn bản.
-
-## Theo dõi Qwen theo epoch
-
-Qwen chạy tối đa 8 epoch. Sau mỗi epoch, notebook chấm toàn bộ tập validation. Nếu Macro F1 số sao không vượt mức tốt nhất trong 2 epoch liên tiếp, vòng lặp dừng. Notebook khôi phục LoRA và lớp phân loại của epoch tốt nhất trước khi chấm test.
-
-Loss và accuracy của train dùng dự đoán của từng batch trước khi cập nhật trọng số. Validation dùng mô hình ở cuối epoch. Loss của cả hai tập là cross-entropy với cùng trọng số lớp tính từ train. Xem log từng epoch của [Yelp](out/yelp/llm/validation.csv) và [Amazon](out/amazon/llm/validation.csv).
-
-Ví dụ trên Yelp, từ epoch 3 đến 5, train loss giảm từ 0,7314 xuống 0,6227 trong khi validation loss tăng từ 0,7505 lên 0,7861. Macro F1 validation cũng giảm từ 67,87% xuống 66,91%. Đây là dấu hiệu học quá khớp.
-
-## Kết quả test
-
-Mỗi dòng tính trên đủ 3.562 bình luận của một nguồn. Macro F1 cho các lớp trọng số bằng nhau. MAE đo độ lệch trung bình theo số sao, càng nhỏ càng tốt.
-
-| Nguồn | Mô hình | Macro F1 sao | Macro F1 cảm xúc | Accuracy sao | MAE |
-|---|---|---:|---:|---:|---:|
-| Yelp | [Logistic Regression](out/yelp/ml/scores.json) | 56,13% | 85,52% | 56,26% | 0,542 |
-| Yelp | [Word2Vec + MLP](out/yelp/dl/scores.json) | 55,76% | 84,95% | 55,95% | 0,555 |
-| Yelp | [Qwen3-4B](out/yelp/llm/scores.json) | 66,62% | 90,33% | 66,59% | 0,357 |
-| Amazon | [Logistic Regression](out/amazon/ml/scores.json) | 45,91% | 86,05% | 68,08% | 0,524 |
-| Amazon | [Word2Vec + MLP](out/amazon/dl/scores.json) | 46,22% | 84,64% | 65,89% | 0,546 |
-| Amazon | [Qwen3-4B](out/amazon/llm/scores.json) | 54,41% | 90,22% | 72,35% | 0,376 |
-
-Trên Yelp, Qwen dừng sớm ở epoch 5 và chọn epoch 3 với Macro F1 số sao 67,87% trên validation. Lỗi phổ biến nhất trên test là đoán 4 sao cho bình luận 5 sao (256 câu).
-
-Trên Amazon, Qwen dừng sớm ở epoch 5 và chọn epoch 3 với Macro F1 số sao 54,60% trên validation. Trên test, mô hình đoán đúng 1.607 trong 1.832 câu 5 sao và 64 trong 235 câu 2 sao. Accuracy đạt 72,35%, còn Macro F1 đạt 54,41%.
-
-**Kiểm tra câu có nhắc số sao.** Chấm lại dự đoán Qwen trên các câu không khớp những cách viết như `five stars`, `4-star`, `3/5`, `2 out of 5` hoặc ký hiệu sao. Đây là phép dò gần đúng trên test, chỉ dùng để phân tích sau khi chốt mô hình. Yelp còn 3.240 câu, Macro F1 số sao là 65,78%. Amazon còn 3.456 câu, Macro F1 số sao là 53,06%.
-
-## Thử bằng Streamlit
-
-Dùng Python 3.11 đến 3.13 trong môi trường riêng. Trên Linux, chạy từ thư mục dự án.
+Nhánh `dev` có sẵn [trọng số đã học](models/sp1786/) và [kết quả test](out/sp1786/). Có thể thử dự đoán ngay sau khi cài thư viện, không cần chạy notebook.
 
 ```bash
+git clone --depth 1 --branch dev https://github.com/huuhieu56/ML_PTIT.git
+cd ML_PTIT
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-- **Kết quả test** đọc `out/<nguồn>/<mô hình>/`. Thư mục này có điểm tổng hợp, kết quả validation và dự đoán từng dòng. Bạn có thể xem hai ma trận nhầm lẫn, các lỗi và so sánh cùng một bình luận mà không nạp mô hình.
-- Mở **Quá trình huấn luyện Qwen3-4B** dưới bảng điểm để xem đường loss, accuracy và các chỉ số từng epoch của nguồn đã chọn.
-- **Thử bình luận mới** dùng `models/<nguồn>/<mô hình>/`. Chọn một hoặc nhiều mô hình rồi nhập văn bản tiếng Anh. Hai mô hình nhẹ chạy trên CPU. Chọn thêm Qwen3 khi có GPU NVIDIA hỗ trợ CUDA.
-- Trọng số đã học nằm trong gói dự án đầy đủ và các tệp ZIP từ Colab. Nếu chỉ tải mã từ Git, cần giải nén các gói từ Colab để dự đoán câu mới.
+Dùng Python 3.12. Trên Windows PowerShell, kích hoạt môi trường bằng `.\.venv\Scripts\Activate.ps1`.
 
-Qwen tải khoảng 3,55 GB trọng số gốc ở lần suy luận đầu tiên, sau đó dùng bộ nhớ đệm Hugging Face. Streamlit nạp adapter LoRA, lớp phân loại và tokenizer đã lưu. Với bảng nhúng, ứng dụng chỉ đọc các hàng tương ứng với token của câu đang xét. Bình luận được xử lý tại nơi chạy ứng dụng, không gửi đến API LLM.
+- **Thử bình luận mới** mặc định chạy Linear SVM và TextCNN trên CPU. Nhập thử `I love this update! 😍` rồi nhấn **Dự đoán**.
+- **Qwen3** cần GPU NVIDIA và PyTorch có CUDA. Repo chứa adapter LoRA, lớp phân loại và tokenizer. Lần dự đoán đầu tiên tự tải khoảng 3,55 GB trọng số nền từ Hugging Face. Mô hình chạy trên máy, không gọi API LLM.
+- **Kết quả test** hiển thị điểm, ma trận nhầm lẫn và các câu sai của cả ba mô hình. Chọn dòng 2 để đối chiếu cùng câu ví dụ trong notebook.
 
-Ứng dụng đã được thử trên Tesla T4 với giới hạn bộ nhớ PyTorch bằng 24% VRAM. Khi chuyển từ Yelp sang Amazon rồi về Yelp, cả ba mô hình cho cùng số sao như notebook trong 33 lượt đối chiếu trên 22 bình luận khác nhau. Kết quả này chưa xác nhận khả năng chạy trên GTX 1650. Nếu thiếu VRAM, bỏ chọn Qwen3 để dùng hai mô hình nhẹ. Tab kết quả vẫn xem được trên CPU.
+## Dữ liệu
 
-## Dữ liệu và huấn luyện
+| Mã | Nhãn | Cảm xúc | Train | Validation | Test |
+|---:|---|---|---:|---:|---:|
+| 0 | negative | Tiêu cực | 9.098 | 1.516 | 1.546 |
+| 1 | neutral | Trung tính | 11.634 | 1.926 | 1.929 |
+| 2 | positive | Tích cực | 10.422 | 1.756 | 1.730 |
+| | | **Tổng** | **31.154** | **5.198** | **5.205** |
 
-| Nguồn | Dữ liệu thô | Nhãn số sao | Tỷ lệ 5 sao trong train |
-|---|---|---|---:|
-| [Yelp Review Full](https://huggingface.co/datasets/Yelp/yelp_review_full) | 40.000 câu train và 12.000 câu test lấy mẫu từ `text` | `label + 1` | 19,9% |
-| [Amazon Cell Phones Reviews](https://www.kaggle.com/datasets/grikomsn/amazon-cell-phones-reviews) | 67.986 đánh giá điện thoại từ `body` | `rating` | 51,4% |
+## Kết quả
 
-Mỗi nguồn dùng 12.468 câu train, 2.894 câu validation và 3.562 câu test. Các cột `english`, `split`, `position` lưu kết quả lọc tiếng Anh bằng py3langid, chia phân tầng với seed 42 và loại câu gần trùng bằng cosine trên trigram ở ngưỡng 0,90. Yelp giữ ranh giới train và test gốc. Xem [số lượng từng lớp và SHA-256 của mỗi tập](data/splits.csv).
+| Notebook | Mô hình | Nơi huấn luyện | Macro F1 validation | Macro F1 test | Accuracy test |
+|---|---|---|---:|---:|---:|
+| [ML](ML.ipynb) | Linear SVM, TF-IDF và VADER | CPU, `ai_env` | 70,93% | [71,57%](out/sp1786/ml/scores.json) | 71,39% |
+| [DL](DL.ipynb) | TextCNN và GloVe Twitter | GTX 1650 4 GB, `ai_env` | 71,50% | [70,83%](out/sp1786/dl/scores.json) | 70,74% |
+| [LLM](LLM.ipynb) | Qwen3-4B-Instruct-2507 và QLoRA 4-bit | Colab Tesla T4 | 77,25% | [76,91%](out/sp1786/llm/scores.json) | 76,46% |
 
-Tất cả mô hình chỉ nhận nội dung bình luận. Từ vựng TF-IDF và Word2Vec được học trên train. Trọng số lớp là căn bậc hai của tỷ lệ giữa số mẫu trung bình và số mẫu của lớp. Dropout giúp hạn chế học quá khớp. [Thử nghiệm Word2Vec](out/word2vec_validation.csv) lưu riêng kết quả trên validation của 5 cấu hình với 3 seed.
+Macro F1 là trung bình F1 của cả ba lớp. Cả ba mô hình đều khó nhận diện câu trung tính nhất.
 
-Qwen giữ tối đa 224 token tính cả câu hỏi, lấy phần đầu và cuối nếu bình luận quá dài. Mô hình học LoRA hạng 16 ở bốn khối cuối và một lớp phân loại 5 sao. Việc chọn epoch cho MLP và Qwen dựa trên Macro F1 số sao ở validation. Điểm có thể dao động nhẹ khi chạy lại.
+| F1 trên test | Tiêu cực | Trung tính | Tích cực | Câu sai |
+|---|---:|---:|---:|---:|
+| Linear SVM | 72,74% | 64,54% | 77,43% | 1.489 |
+| TextCNN | 70,26% | 64,89% | 77,34% | 1.523 |
+| Qwen3 | 77,70% | 71,89% | 81,14% | 1.225 |
 
-Trọng số gốc [Qwen3-4B-Instruct-2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) và bản lượng tử hóa của Unsloth dùng [Apache License 2.0](data/Qwen3-LICENSE.txt). Phần tinh chỉnh của dự án dành cho phân loại số sao.
+## Cách chọn mô hình
+
+**ML.** [NRC Canada](https://aclanthology.org/S13-2053/) kết hợp n-gram với từ điển cảm xúc. Trên Sp1786, thêm bốn điểm [VADER](https://github.com/cjhutto/vaderSentiment) vào TF-IDF từ và ký tự giúp cùng một SVM tăng từ 70,10% lên 70,93% Macro F1 validation. [Bảng so sánh](out/sp1786/ml/validation.csv) ghi kết quả của SVM, Logistic Regression và Random Forest. Chỉ mô hình đứng đầu được lưu.
+
+**DL.** [TextCNN](https://aclanthology.org/D14-1181/) dùng vector [GloVe Twitter](https://nlp.stanford.edu/projects/glove/) 100 chiều, nhận diện cụm 3, 4 và 5 token rồi lấy giá trị lớn nhất của từng bộ lọc. Theo cách [Stanford xử lý tweet](https://nlp.stanford.edu/projects/glove/preprocess-twitter.rb), `!!!` được biểu diễn bằng `! <repeat>`. Emoji được đổi thành từ tiếng Anh. Trên validation, TextCNN đạt 71,50%, so với 70,72% của MLP dùng TF-IDF và 67,59% của Word2Vec với MLP.
+
+**LLM.** Unsloth tải [Qwen3 Dynamic 4-bit](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit) theo phiên bản cố định. QLoRA tinh chỉnh attention của bốn khối cuối. Lớp phân loại trả về ba điểm cảm xúc. Xem [giấy phép Qwen](data/Qwen3-LICENSE.txt).
+
+[TextCNN](out/sp1786/dl/validation.csv) và [Qwen](out/sp1786/llm/validation.csv) chạy tối đa 8 epoch, dừng khi Macro F1 validation không tăng trong 2 epoch liên tiếp. Cả hai dừng ở epoch 6 và khôi phục trọng số epoch 4. Chỉ số train được ghi trong lúc học, validation được đo cuối mỗi epoch.
+
+## Chuẩn bị dữ liệu
+
+Giữ cách chia của ba file CSV gốc. Chuẩn hóa Unicode, dấu nháy và khoảng trắng. Giữ dấu câu, từ phủ định và emoji. Dùng nội dung viết thường để dò trùng vì ID có thể lặp.
+
+- Test bỏ 1 câu trống trong 5.206 dòng.
+- Validation bỏ 7 câu trùng với test.
+- Train bỏ 78 câu trùng với validation hoặc test.
+
+Trong 31.154 câu train, 286 câu chứa emoji và 2.489 câu có chuỗi dấu chấm than hoặc dấu hỏi. Từ vựng, IDF và trọng số lớp chỉ được tính từ train. Đầu vào không chứa ID hoặc nhãn. Validation dùng để chọn mô hình và epoch. Điểm test được báo riêng trên cùng 5.205 câu.
+
+## Chạy notebook
+
+1. Mở ML hoặc DL bằng kernel `ai_env` đã có PyTorch, hoặc dùng [Google Colab](https://colab.research.google.com/). Riêng LLM yêu cầu Colab với Tesla T4.
+2. Chọn **Run all**. Ô đầu cài thư viện. Dữ liệu được tải tự động từ Hugging Face. Lần đầu chạy DL sẽ tải khoảng 406 MB vector GloVe.
+3. Theo dõi `row = 2` từ câu gốc tới dự đoán. Mỗi notebook lưu một ZIP cạnh notebook khi chạy cục bộ hoặc tải ZIP xuống khi chạy trên Colab.
+4. Nếu chạy trên Colab, giải nén `ml_sp1786.zip`, `dl_sp1786.zip` hoặc `llm_sp1786.zip` vào thư mục chứa `app.py`.

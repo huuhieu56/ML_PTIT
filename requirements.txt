@@ -1,8 +1,11 @@
-# Streamlit. Từng notebook tự cài thư viện trên Google Colab.
+# Streamlit. Từng notebook tự cài thư viện.
 numpy>=2.2,<2.5
 pandas==2.3.3
 scipy>=1.15,<1.18
-scikit-learn==1.8.0
+scikit-learn==1.7.2
+skops==0.16.0
+vaderSentiment==3.3.2
+emoji==2.15.0
 matplotlib>=3.10,<3.11
 torch>=2.6,<2.15
 streamlit>=1.65,<2
